@@ -90,12 +90,14 @@ def read_json_deck(path: str) -> Deck:
     with open(path, encoding="utf-8") as deck_file:
         raw = json.load(deck_file)
     return Deck(
-        header=raw["header"],
-        header_lines=raw["header_lines"],
-        tags_column=raw["tags_column"],
+        header=raw.get("header", {}),
+        header_lines=raw.get("header_lines", []),
+        tags_column=raw.get("tags_column"),
         notes=[
-            Note(index=n["index"], fields=tuple(n["fields"]), tags=tuple(n["tags"]))
-            for n in raw["notes"]
+            Note(
+                index=n.get("index", i), fields=tuple(n["fields"]), tags=tuple(n["tags"])
+            )
+            for i, n in enumerate(raw["notes"])
         ],
     )
 

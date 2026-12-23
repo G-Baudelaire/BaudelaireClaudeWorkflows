@@ -7,9 +7,9 @@ description: Turn source material (notes, docs, transcripts, code, textbook exce
 
 Two jobs, one pipeline: **generate** cards from source material, and **improve** cards that already exist. Both end with a file the user can import into Anki without touching it, plus a short report of what changed and why.
 
-The quality bar is the 8 rules in `references/card-rules.md`. Read that file before writing or editing any card — it is the substance of this skill, not background reading. `references/anki-format.md` covers the file format; read it before producing or parsing a deck file.
+The quality bar is the 8 rules in `references/card-rules.md`. Read that file before writing or editing any card — it is the substance of this skill, not background reading. The note formats are classes in `${CLAUDE_PLUGIN_ROOT}/src/flash_cards/anki_utilities/formats/`, one module each (the package docstring in `__init__.py` has a table for choosing one), with one example of each in `${CLAUDE_PLUGIN_ROOT}/src/flash_cards/anki_utilities/examples.py`; read both before writing a card. `references/anki-format.md` covers the file format; read it before producing or parsing a deck file.
 
-**Default output is `.apkg`, not TSV.** `notetypes.json` holds this skill's two canonical note types — `Basic (skill: front/back/extra)` and `Cloze (skill)` — with their templates and CSS. Build with `build-apkg`, which reuses them. Do not invent a note type, and do not restyle these: every deck built by this skill is meant to render identically, and the user already has decks on them. TSV remains available when the user asks for it, or when they are updating a deck in place and need first-field matching to preserve review history.
+**Default output is `.apkg`, not TSV.** `notetypes.json` holds this skill's canonical note types — `Basic (skill: front/back/extra)`, `Basic reversed (skill)` and `Cloze (skill)` — with their templates and CSS. Build with `build-apkg`, which reuses them. Do not invent a note type, and do not restyle these: every deck built by this skill is meant to render identically, and the user already has decks on them. TSV remains available when the user asks for it, or when they are updating a deck in place and need first-field matching to preserve review history.
 
 The scripts are this plugin's `flash_cards` Python package, run as commands with
 `uv run --project "${CLAUDE_PLUGIN_ROOT}" <command>`. That runs them from the user's
@@ -38,11 +38,17 @@ Then work out three things:
 
 List the atomic facts in the source before writing any card. This is what keeps cards atomic — if you write cards straight from prose you inherit the prose's sentence structure, and prose sentences routinely carry three facts each.
 
-For each fact decide the format:
+For each fact, choose a format class (`TaskToCode`, `ConceptQuestion`, `Contrast`, `OptionTable`, `CodeSkeleton`, `PropertyList` and so on) and fill in its fields. The classes write the HTML: code is plain text that they escape and lay out, and cloze blanks are written `{{like this}}` and numbered for you. The formats come from the user's own decks, so a card built from one matches its neighbours. Write the cards as a short Python script that ends with `Deck("<deck name>", notes).write("deck.json")`, and run it with `uv run --project "${CLAUDE_PLUGIN_ROOT}" python <script>.py`.
 
-- **Q&A** for discrete facts, mechanisms, "why" questions, and anything where the question stands on its own.
-- **Cloze** for dense material where surrounding context helps retrieval — parameter lists, sequences, numeric values, syntax skeletons. See `references/anki-format.md` for cloze syntax and the multi-blank pattern.
-- **Recall-by-doing** for procedural/technical material: front states a task ("Add column `x` to table `Y`"), back gives the exact code. These beat definition cards for languages, APIs, and tools, because they test what the user will actually need to produce.
+Don't invent a new layout, and don't write these patterns, which appear in the decks but make cards harder to read:
+
+- **Dangling signature cloze**: `<code>std::ranges::find_if(</code>{{c1::v, predicate}}<code>)</code> returns`. It reads as a question about the return value, so one card tests two things. Use a `ConceptQuestion`.
+- **Question cloze**: a question with its answer blanked. Use a `ConceptQuestion`.
+- **Back that continues in Extra**: a back ending in a colon, with the answer in Extra. The whole answer goes on the back.
+- **Elaboration on the back**: a second paragraph after `<br><br>`. Move it to Extra.
+- **List back recalled item by item** ("The six comparison functors are?"). Use a `PropertyList`.
+
+Korean translation pairs (the `Korean vocab (skill)` note type, with generated audio) and the legacy Russian letter cards have no class: `build-apkg` can't make those note types.
 
 Then write both sides of every card in full (rule 5). If a back can't be written clearly, the concept isn't understood well enough yet — say so to the user and ask, rather than shipping a vague back.
 
@@ -91,13 +97,13 @@ uv run --project "${CLAUDE_PLUGIN_ROOT}" build-apkg deck.json \
 
 `--verify` re-imports the package into a scratch collection and reports notes, cards, decks, note types used, untagged count and whether cloze cards render. Run it every time — a deck that fails to import is worse than no deck.
 
-The deck JSON is one object per note: `{"fields": [front, back, extra], "tags": [...]}`. Cloze notes are detected from `{{c1::` in field 0 and take `[text, back_extra]`. Field split:
+The deck JSON is one object per note: `{"fields": [front, back, extra], "tags": [...]}`, plus `"notetype"` when the format sets one. Cloze notes are detected from `{{c1::` in field 0 and take `[text, back_extra]`. `Deck.write` produces this; edit it by hand only for an existing deck. Field split:
 
 - **Front** — the question, nothing else
 - **Back** — the answer alone, kept short
 - **Extra** — elaboration, contrasts, examples (rules 4 and 7); renders below a rule
 
-Use `code_block(snippet)` from `flash_cards.anki_utilities.build_apkg` for code (run Python with `uv run --project "${CLAUDE_PLUGIN_ROOT}" python`). These note types style `<div class="code">`, **not** `<pre>` — the helper converts newlines to `<br>` and indentation to `&nbsp;`, which is what the CSS requires.
+These note types style `<div class="code">`, **not** `<pre>`. The format classes lay code out for you; when editing an existing card by hand, use `code_block(snippet)` from `flash_cards.anki_utilities.build_apkg`, which converts newlines to `<br>` and indentation to `&nbsp;`, as the CSS requires.
 
 TSV path, when the user asks for it or is updating a deck in place:
 
@@ -129,6 +135,7 @@ Keep the report proportional. For a 20-card job a paragraph is right; for a 200-
 
 - `${CLAUDE_PLUGIN_ROOT}/src/flash_cards/anki_utilities/notetypes.json` — the canonical note types: names, **ids**, fields, templates, CSS, and the HTML conventions that CSS expects. Reuse verbatim; never regenerate the ids.
 - `references/card-rules.md` — the 8 rules with worked good/bad pairs and the rewrite patterns for each violation. Read before writing cards.
+- `${CLAUDE_PLUGIN_ROOT}/src/flash_cards/anki_utilities/formats/` — the note formats, one class per module, each with what it suits, plus `Deck` (`deck.py`) for writing deck JSON. `examples.py` beside it has one note in each format. Read both before writing or rewriting any card.
 - `references/anki-format.md` — import file format, header directives, quoting, HTML conventions, cloze syntax, note type identity and re-import behaviour. Read before producing or parsing a file.
 
 Commands, run with `uv run --project "${CLAUDE_PLUGIN_ROOT}" <command>` (source in `${CLAUDE_PLUGIN_ROOT}/src/flash_cards/anki_utilities/`):

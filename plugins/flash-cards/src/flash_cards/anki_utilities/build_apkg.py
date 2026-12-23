@@ -20,7 +20,9 @@ Input JSON — either the shape anki-io emits, or:
                 "tags": ["sql::ddl"], "cloze": true}]}
 
 A note is treated as cloze when it sets "cloze": true, or when field 0 contains
-"{{c<n>::". Basic notes take 2 or 3 fields (Extra may be omitted).
+"{{c<n>::". Basic notes take 2 or 3 fields (Extra may be omitted). A note can
+name its note type instead, as "notetype": "basic_reversed" (a NoteType, which
+is a key of notetypes.json). The classes in formats/ set it for you.
 
 """
 
@@ -35,6 +37,8 @@ import tempfile
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any
 
+from .note_type import NoteType
+
 if TYPE_CHECKING:
     from anki.collection import Collection
     from anki.models import NotetypeDict
@@ -45,20 +49,24 @@ NOTETYPES = files(__package__) / "notetypes.json"
 
 # ---------------------------------------------------------------- HTML helpers
 
-def code_block(text: str, indent_unit: int = 2) -> str:
+def code_block(text: str) -> str:
     """Render a code snippet as the <div class="code"> block these note types style.
 
     The .code CSS uses white-space:normal, so real newlines collapse — line breaks
-    must be <br> and leading indentation must be &nbsp;. Do NOT use <pre>: it is
-    not styled by these note types.
+    must be <br>, and indentation and aligned columns must be &nbsp;. Do NOT use
+    <pre>: it is not styled by these note types.
     """
-    out = []
-    for line in text.strip("\n").split("\n"):
-        stripped = line.lstrip(" ")
-        spaces = len(line) - len(stripped)
-        pad = "&nbsp; " * (spaces // indent_unit)
-        out.append(pad + escape(stripped))
-    return '<div class="code">' + "<br>".join(out) + "</div>"
+    lines = [keep_spaces(escape(line)) for line in text.strip("\n").split("\n")]
+    return '<div class="code">' + "<br>".join(lines) + "</div>"
+
+
+def keep_spaces(line: str) -> str:
+    """Turn leading spaces and runs of spaces into &nbsp; pairs, which don't collapse."""
+    return re.sub(
+        r"^ +| {2,}",
+        lambda run: "".join("&nbsp;" if i % 2 == 0 else " " for i in range(len(run.group()))),
+        line,
+    )
 
 
 def escape(s: str) -> str:
@@ -136,21 +144,25 @@ def build(deck_json: dict[str, Any] | list[dict[str, Any]], out_path: str,
     specs = load_notetypes()
     tmp = tempfile.mkdtemp()
     col = Collection(os.path.join(tmp, "build.anki2"))
-    basic = install(col, specs["basic"])
-    cloze = install(col, specs["cloze"])
     did = col.decks.id(deck_name)
 
-    counts = {"basic": 0, "cloze": 0}
+    models: dict[NoteType, NotetypeDict] = {}
+    counts = {NoteType.BASIC: 0, NoteType.CLOZE: 0}
     for note in notes:
         fields = list(note.get("fields", []))
         is_cloze = note.get("cloze") or bool(CLOZE_RE.search(fields[0] if fields else ""))
-        model = cloze if is_cloze else basic
+        kind = NoteType(
+            note.get("notetype") or (NoteType.CLOZE if is_cloze else NoteType.BASIC)
+        )
+        if kind not in models:
+            models[kind] = install(col, specs[kind])
+        model = models[kind]
         n = col.new_note(model)
         for i, value in enumerate(fields[: len(model["flds"])]):
             n.fields[i] = value
         n.tags = list(note.get("tags", []))
         col.add_note(n, DeckId(did))
-        counts["cloze" if is_cloze else "basic"] += 1
+        counts[kind] = counts.get(kind, 0) + 1
 
     if os.path.exists(out_path):
         os.remove(out_path)
