@@ -6,11 +6,6 @@
   "description": "Germain's personal collection of Claude Code plugins and workflow files.",
   "plugins": [
     {
-      "name": "tutor",
-      "source": "./plugins/tutor",
-      "description": "Teaches subjects by finding the edge of what you know and building understanding from there, with graded quizzes, a fact-checking researcher, a PDF book reader, and Obsidian session logging."
-    },
-    {
       "name": "programming-coach",
       "source": "./plugins/programming-coach",
       "description": "Practice-mode skills. /programming-coach:coach makes Claude coach with questions and hints instead of writing your code, for LeetCode-style problems or any learning project."
