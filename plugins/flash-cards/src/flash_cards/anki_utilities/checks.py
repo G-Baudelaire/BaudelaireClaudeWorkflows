@@ -19,8 +19,10 @@ CONTEXT_PATTERNS = [
     r"\blecture\s*\d",
     r"\bchapter\s*\d",
     r"\bpage\s*\d+\b",
-    r"\bas (?:seen|shown|discussed) (?:above|earlier|in class)\b",
-    r"\bthe (?:above|previous|following)\b",
+    r"\bas (?:seen|shown|discussed) (?:above|below|earlier|in class)\b",
+    r"\bsee (?:above|below)\b",
+    r"\bthe above\b",
+    r"\bthe (?:previous|next|following|last) (?:card|question|answer|example|figure|diagram|table|slide|section|page|exercise)s?\b",
     r"\bmy notes\b",
     r"\bthis (?:course|module|unit)\b",
 ]
@@ -45,16 +47,55 @@ EXAMPLE_MARKERS = [
     r"\bfor instance\b",
 ]
 
-# Fronts that legitimately ask one thing while containing "and".
-AND_EXEMPT = [
-    r"\bstand for\b",
-    r"\bstands for\b",
-    r"\bmean\b",
-    r"\bdifference between\b",
-    r"\bvs\.?\b",
-    r"\bcompared? (?:to|with)\b",
-    r"\bbetween .+ and .+\?$",
+SECOND_QUESTION_PATTERNS = [
+    r"\band\s+(?:(?:in|on|for|at|from)\s+)?(?:what|why|when|where|which|how|who)\b(?! else\b)",
+    r"\band then\b",
+    r"^(\w+)\b.*\band \1\b",
 ]
+
+KNOWN_TAGS = frozenset(
+    [
+        "a",
+        "anki-mathjax",
+        "audio",
+        "b",
+        "big",
+        "blockquote",
+        "br",
+        "center",
+        "code",
+        "div",
+        "em",
+        "font",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "hr",
+        "i",
+        "img",
+        "kbd",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "s",
+        "small",
+        "span",
+        "strong",
+        "sub",
+        "sup",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "u",
+        "ul",
+    ]
+)
 
 
 class Code(StrEnum):
@@ -84,6 +125,11 @@ class Code(StrEnum):
     NO_EXAMPLE = "no_example", "7"
     UNTAGGED = "untagged", "8"
     FIELD_COUNT = "field_count", "-"
+    ESCAPED_LINE_BREAK = "escaped_line_break", "-"
+    MALFORMED_HTML = "malformed_html", "-"
+    MARKDOWN_MARKUP = "markdown_markup", "-"
+    LOST_INDENTATION = "lost_indentation", "-"
+    EMPTY_TABLE_CELL = "empty_table_cell", "-"
 
 
 @dataclass(frozen=True)
@@ -107,10 +153,13 @@ def empty_front(note: Note) -> Flag | None:
 
 
 def long_front(note: Note) -> Flag | None:
-    """Rule 6: the front must be short."""
-    if len(note.front) > FRONT_CHAR_LIMIT or len(note.words) > FRONT_WORD_LIMIT:
+    """Rule 6: the question on the front must be short."""
+    words = note.front_prose.split()
+    if not note.is_cloze and (
+        len(note.front_prose) > FRONT_CHAR_LIMIT or len(words) > FRONT_WORD_LIMIT
+    ):
         return Flag(
-            Code.LONG_FRONT, f"{len(note.front)} chars / {len(note.words)} words"
+            Code.LONG_FRONT, f"{len(note.front_prose)} chars / {len(words)} words"
         )
     return None
 
@@ -135,16 +184,11 @@ def stapled_front(note: Note) -> Flag | None:
 
 
 def conjunction_front(note: Note) -> Flag | None:
-    """Rule 1: a long front joined by 'and' may be two questions."""
-    if (
-        re.search(r"\b(?:and|as well as|plus)\b", note.front, flags=re.IGNORECASE)
-        and not _contains_any_patterns(AND_EXEMPT, note.front)
-        and len(note.words) > 10
+    """Rule 1: 'and' must not start a second question or task."""
+    if not note.is_cloze and _contains_any_patterns(
+        SECOND_QUESTION_PATTERNS, note.front_prose
     ):
-        return Flag(
-            Code.CONJUNCTION_FRONT,
-            "long front joined by 'and' — may be two questions",
-        )
+        return Flag(Code.CONJUNCTION_FRONT, "'and' starts a second question or task")
     return None
 
 
@@ -161,7 +205,7 @@ def list_front(note: Note) -> Flag | None:
 
 def empty_back(note: Note) -> Flag | None:
     """Rule 5: the back must exist."""
-    if not note.back:
+    if not note.is_cloze and not note.back:
         return Flag(Code.EMPTY_BACK, "no answer content in any field after the first")
     return None
 
@@ -174,11 +218,17 @@ def vague_back(note: Note) -> Flag | None:
 
 
 def thin_back(note: Note) -> Flag | None:
-    """Rule 4: a conceptual question needs more than a bare definition."""
-    if not note.back or len(note.back.split()) > THIN_BACK_WORDS:
+    """Rule 4: a concept needs more than a bare phrase."""
+    if (
+        note.is_cloze
+        or note.has_audio
+        or not note.back
+        or re.search(r"<code>|<div class=\"code\">|\\\(|\\\[", note.back_raw)
+        or len(note.back.split()) > THIN_BACK_WORDS
+    ):
         return None
     conceptual = re.search(
-        r"^(?:what is|what are|why|how|explain|describe)\b",
+        r"^(?:why|explain|describe)\b|^what (?:is|are) (?:an? |the )?\S+(?: \S+){0,2}\?$",
         note.front,
         flags=re.IGNORECASE,
     )
@@ -195,12 +245,13 @@ def thin_back(note: Note) -> Flag | None:
 
 
 def no_example(note: Note) -> Flag | None:
-    """Rule 7: an explanatory card needs an example."""
+    """Rule 7: an explanation of how something works needs an example."""
     if (
-        note.back
+        not note.is_cloze
+        and note.back
         and not _contains_any_patterns(EXAMPLE_MARKERS, note.back_raw)
         and re.search(
-            r"^(?:explain|describe|how (?:do|can|does)|when (?:do|should)|why)\b",
+            r"^(?:explain|describe)\b|^how does .+ work\b",
             note.front,
             flags=re.IGNORECASE,
         )
@@ -220,8 +271,16 @@ def context_dependent(note: Note) -> Flag | None:
 
 
 def dangling_pronoun(note: Note) -> Flag | None:
-    """Rule 3: the front must not open with an unanchored pronoun."""
-    if re.match(r"^(?:this|these|that|those|it)\b", note.front, flags=re.IGNORECASE):
+    """Rule 3: the front must not open with a pronoun whose referent is off the card."""
+    anchored = re.search(r'<div class="code">|<table|<img', note.front_raw)
+    if (
+        not note.is_cloze
+        and not note.has_audio
+        and not anchored
+        and re.match(
+            r"^(?:this|these|that|those|it)\b", note.front, flags=re.IGNORECASE
+        )
+    ):
         return Flag(Code.DANGLING_PRONOUN, "front opens with an unanchored pronoun")
     return None
 
@@ -249,18 +308,77 @@ def cloze_without_number(note: Note) -> Flag | None:
     return None
 
 
+def escaped_line_break(note: Note) -> Flag | None:
+    """Field hygiene: an escaped <br> shows on the card as literal text."""
+    if any(
+        re.search(r"&lt;br\s*/?&gt;", field, flags=re.IGNORECASE)
+        for field in note.fields
+    ):
+        return Flag(Code.ESCAPED_LINE_BREAK, "`&lt;br&gt;` renders as literal text")
+    return None
+
+
+def malformed_html(note: Note) -> Flag | None:
+    """Field hygiene: an unknown tag means a raw < swallowed the text after it."""
+    for field in note.fields:
+        for name in re.findall(r"</?([A-Za-z][^\s>/]*)", field):
+            if name.lower() not in KNOWN_TAGS:
+                return Flag(
+                    Code.MALFORMED_HTML, f"unknown tag `<{name}>`: escape `<` as `&lt;`"
+                )
+    return None
+
+
+def markdown_markup(note: Note) -> Flag | None:
+    """Field hygiene: Markdown does not render in Anki."""
+    for text in (note.front_prose, note.back_prose):
+        if match := re.search(
+            r"\*\*\S[^*]*\*\*|(?<![\w*])\*\S[^*]*?(?<=\S)\*(?![\w*])|`[^`]+`",
+            text,
+        ):
+            return Flag(Code.MARKDOWN_MARKUP, f"{match.group()[:40]!r} shows as typed")
+    return None
+
+
+def lost_indentation(note: Note) -> Flag | None:
+    """Field hygiene: indentation in a code block needs &nbsp;."""
+    for field in note.fields:
+        for block in re.findall(
+            r'<div class="code">(.*?)</div>', field, flags=re.DOTALL
+        ):
+            if match := re.search(r"(?:^|<br\s*/?>)[ \t]+(\S.{0,30})", block):
+                return Flag(
+                    Code.LOST_INDENTATION,
+                    f"indent will collapse before {match.group(1)!r}",
+                )
+    return None
+
+
+def empty_table_cell(note: Note) -> Flag | None:
+    """Field hygiene: an empty cell in a table has lost its content."""
+    if any(
+        re.search(r"<td[^>]*>(?:\s|&nbsp;|<[^>]+>)*</td>", field)
+        for field in note.fields
+    ):
+        return Flag(Code.EMPTY_TABLE_CELL, "a table cell has no text")
+    return None
+
+
 def _contains_cloze(note: Note) -> bool:
     """Rule 2 checks only apply when cloze markup is present."""
     return "{{c" in note.front_raw or "{{c" in note.back_raw
 
 
-def field_count(expected: int) -> Check:
-    """Field hygiene: every note has the deck's usual field count. Built per deck."""
+def field_count(expected: dict[bool, int]) -> Check:
+    """Field hygiene: every note has its kind's usual field count. Built per deck."""
 
     def check(note: Note) -> Flag | None:
-        if expected and len(note.fields) != expected:
+        usual = expected.get(note.is_cloze, 0)
+        if usual and len(note.fields) != usual:
+            kind = "cloze" if note.is_cloze else "non-cloze"
             return Flag(
-                Code.FIELD_COUNT, f"{len(note.fields)} fields, deck uses {expected}"
+                Code.FIELD_COUNT,
+                f"{len(note.fields)} fields, the deck's {kind} notes use {usual}",
             )
         return None
 

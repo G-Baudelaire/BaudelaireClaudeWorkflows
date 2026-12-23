@@ -31,6 +31,34 @@ class Note:
     def words(self) -> list[str]:
         return self.front.split()
 
+    @cached_property
+    def is_cloze(self) -> bool:
+        return bool(re.search(r"\{\{c\d+::", self.front_raw))
+
+    @cached_property
+    def has_audio(self) -> bool:
+        return "[sound:" in self.back_raw or "<audio" in self.back_raw
+
+    @cached_property
+    def front_prose(self) -> str:
+        return _prose(self.front_raw)
+
+    @cached_property
+    def back_prose(self) -> str:
+        return _prose(self.back_raw)
+
+
+CODE_BLOCK = re.compile(r'<div class="code">.*?</div>', flags=re.DOTALL | re.IGNORECASE)
+INLINE_CODE = re.compile(r"<code>.*?</code>", flags=re.DOTALL | re.IGNORECASE)
+MATH = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]", flags=re.DOTALL)
+
+
+def _prose(text: str) -> str:
+    text = CODE_BLOCK.sub(" ", text)
+    text = INLINE_CODE.sub(" x ", text)
+    text = MATH.sub(" x ", text)
+    return _strip_html(text)
+
 
 def _strip_html(text: str) -> str:
     text = re.sub(r"<br\s*/?>", " ", text, flags=re.I)

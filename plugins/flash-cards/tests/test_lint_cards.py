@@ -1,7 +1,7 @@
-"""Golden test: lint-cards output on the TODO_MAIN_REFACTOR deck must not drift.
+"""Golden test: lint-cards output on the fixture deck must not drift.
 
-The expected files are the output of the pre-package scripts. If a change to the
-report is intended, regenerate them and say so in the commit.
+If a change to the report is intended, regenerate the expected files and say so
+in the commit.
 """
 
 import subprocess

@@ -1,20 +1,26 @@
 {
-  "total_notes": 12,
-  "flagged_notes": 10,
+  "total_notes": 23,
+  "flagged_notes": 15,
   "counts": {
     "empty_front (rule 5)": 1,
     "untagged (rule 8)": 2,
     "multi_question (rule 1)": 1,
+    "conjunction_front (rule 1)": 2,
     "vague_back (rule 5)": 2,
-    "thin_back (rule 4)": 3,
     "long_front (rule 6)": 1,
     "list_front (rule 1)": 1,
+    "thin_back (rule 4)": 1,
     "no_example (rule 7)": 1,
     "context_dependent (rule 3)": 1,
     "dangling_pronoun (rule 3)": 1,
     "broken_cloze (rule 2)": 3,
     "field_count (rule -)": 1,
     "stapled_front (rule 1)": 1,
+    "escaped_line_break (rule -)": 1,
+    "lost_indentation (rule -)": 1,
+    "markdown_markup (rule -)": 1,
+    "malformed_html (rule -)": 1,
+    "empty_table_cell (rule -)": 1,
     "duplicate_front (rule 1)": 1
   },
   "notes": [
@@ -44,14 +50,14 @@
           "detail": "2 question marks on the front"
         },
         {
+          "rule": "1",
+          "code": "conjunction_front",
+          "detail": "'and' starts a second question or task"
+        },
+        {
           "rule": "5",
           "code": "vague_back",
           "detail": "back reads as a placeholder: 'TBD'"
-        },
-        {
-          "rule": "4",
-          "code": "thin_back",
-          "detail": "1 words, conceptual question"
         }
       ]
     },
@@ -65,14 +71,14 @@
           "detail": "128 chars / 24 words"
         },
         {
+          "rule": "1",
+          "code": "conjunction_front",
+          "detail": "'and' starts a second question or task"
+        },
+        {
           "rule": "5",
           "code": "vague_back",
           "detail": "back reads as a placeholder: 'it depends'"
-        },
-        {
-          "rule": "4",
-          "code": "thin_back",
-          "detail": "2 words, conceptual question"
         },
         {
           "rule": "8",
@@ -142,7 +148,7 @@
         {
           "rule": "-",
           "code": "field_count",
-          "detail": "3 fields, deck uses 2"
+          "detail": "3 fields, the deck's cloze notes use 2"
         }
       ]
     },
@@ -170,6 +176,61 @@
           "rule": "1",
           "code": "stapled_front",
           "detail": "front bundles numbered sub-questions"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "front": "Read a CSV in chunks",
+      "flags": [
+        {
+          "rule": "-",
+          "code": "escaped_line_break",
+          "detail": "`&lt;br&gt;` renders as literal text"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "front": "Define a function that returns 1",
+      "flags": [
+        {
+          "rule": "-",
+          "code": "lost_indentation",
+          "detail": "indent will collapse before 'return 1'"
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "front": "What is a natural transformation?",
+      "flags": [
+        {
+          "rule": "-",
+          "code": "markdown_markup",
+          "detail": "'**components**' shows as typed"
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "front": "State inclusion-exclusion for N events",
+      "flags": [
+        {
+          "rule": "-",
+          "code": "malformed_html",
+          "detail": "unknown tag `<i_r}>`: escape `<` as `&lt;`"
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "front": "chmod operators: {{c1::+}} {{c2::add}} {{c3::set exactly}}",
+      "flags": [
+        {
+          "rule": "-",
+          "code": "empty_table_cell",
+          "detail": "a table cell has no text"
         }
       ]
     }

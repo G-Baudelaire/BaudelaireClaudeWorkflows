@@ -10,5 +10,16 @@
  {"index": 8, "fields": ["{{c1::물 means water", "", "extra"], "tags": ["korean"]},
  {"index": 9, "fields": ["{{ broken }} {{c", "x"], "tags": ["korean"]},
  {"index": 10, "fields": ["Part 1: what? Extra 2", "answer here"], "tags": ["x"]},
- {"index": 11, "fields": ["사과", "apple"], "tags": ["korean::food"]}
+ {"index": 11, "fields": ["사과", "apple"], "tags": ["korean::food"]},
+ {"index": 12, "fields": ["Kadane complexity:<ul><li>Time: {{c1::O(n)}}</li><li>Space: {{c2::O(1)}}</li></ul>", ""], "tags": ["dsa"]},
+ {"index": 13, "fields": ["<p>What is the output?</p><div class=\"code\">int a = 10;<br>std::println(\"{}\", a);</div>", "10"], "tags": ["cpp"]},
+ {"index": 14, "fields": ["This bag is my bag.", "이 가방은 제 가방이에요. [sound:ko_x.mp3]"], "tags": ["korean"]},
+ {"index": 15, "fields": ["What is the product rule?", "\\[y' = u'v + uv'\\]"], "tags": ["maths"]},
+ {"index": 16, "fields": ["Re-run the previous command as root", "<code>sudo !!</code>"], "tags": ["bash"]},
+ {"index": 17, "fields": ["Floyd's cycle detection: how far do the slow and fast pointers move per step?", "Slow moves 1 node, fast moves 2."], "tags": ["dsa"]},
+ {"index": 18, "fields": ["Read a CSV in chunks", "<div class=\"code\">for c in pd.read_csv(p, chunksize=10):&lt;br&gt;&nbsp; &nbsp; f(c)</div>"], "tags": ["pandas"]},
+ {"index": 19, "fields": ["Define a function that returns 1", "<div class=\"code\">def f():<br>    return 1</div>"], "tags": ["python"]},
+ {"index": 20, "fields": ["What is a natural transformation?", "A family of **components** that commute with every arrow."], "tags": ["maths"]},
+ {"index": 21, "fields": ["State inclusion-exclusion for N events", "\\[\\sum_{i_1<i_r} p\\]"], "tags": ["maths"]},
+ {"index": 22, "fields": ["<code>chmod</code> operators:<table><tr><td><code>{{c1::+}}</code></td><td>{{c2::add}}</td></tr><tr><td><i></i></td><td>{{c3::set exactly}}</td></tr></table>", ""], "tags": ["bash"]}
 ]}

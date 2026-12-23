@@ -29,9 +29,14 @@ from .checks import (
     dangling_pronoun,
     empty_back,
     empty_front,
+    empty_table_cell,
+    escaped_line_break,
     field_count,
     list_front,
     long_front,
+    lost_indentation,
+    malformed_html,
+    markdown_markup,
     multi_question,
     no_example,
     stapled_front,
@@ -58,6 +63,11 @@ DEFAULT_CHECKS: tuple[Check, ...] = (
     untagged,
     unbalanced_cloze,
     cloze_without_number,
+    escaped_line_break,
+    malformed_html,
+    markdown_markup,
+    lost_indentation,
+    empty_table_cell,
 )
 
 
@@ -90,10 +100,19 @@ def main() -> None:
     deck = read_deck(args.path)
 
     notes = deck.notes
-    widths = Counter(len(n.fields) for n in notes)
+    widths = {
+        is_cloze: Counter(len(n.fields) for n in notes if n.is_cloze == is_cloze)
+        for is_cloze in (True, False)
+    }
     checks = [
         *DEFAULT_CHECKS,
-        field_count(widths.most_common(1)[0][0] if widths else 0),
+        field_count(
+            {
+                kind: count.most_common(1)[0][0]
+                for kind, count in widths.items()
+                if count
+            }
+        ),
     ]
 
     results = []

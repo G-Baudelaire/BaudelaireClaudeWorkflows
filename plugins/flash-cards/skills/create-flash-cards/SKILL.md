@@ -54,7 +54,7 @@ Run the linter for the mechanical checks:
 uv run --project "${CLAUDE_PLUGIN_ROOT}" lint-cards deck.json --report lint.md
 ```
 
-It flags compound fronts, over-long fronts, empty or thin backs, context-dependent references, missing examples, untagged notes, duplicates, and malformed cloze. It is deliberately noisy: it catches shape, not meaning. Read every flag and judge it — a flagged card that is fine stays as it is, and the report should say so.
+It flags compound fronts, over-long fronts, empty or thin backs, context-dependent references, missing examples, untagged notes, duplicates, malformed cloze, and HTML that won't render as written. It catches shape, not meaning. The rule flags (numbered rules) are prompts to read the card and judge it: a flagged card that is fine stays as it is, and the report should say so. The field-hygiene flags (rule `-`) are always real and always get fixed.
 
 The linter cannot see the failures that matter most, so read the cards yourself for:
 
