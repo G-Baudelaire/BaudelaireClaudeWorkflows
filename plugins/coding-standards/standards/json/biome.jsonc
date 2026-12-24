@@ -1,0 +1,17 @@
+// npx -y @biomejs/biome@2.6.12 format --config-path=<this folder> <files>
+{
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "json": {
+    "formatter": {
+      "expand": "always"
+    }
+  },
+  "linter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  }
+}
