@@ -6,8 +6,12 @@ from enum import Enum
 
 from config import ConfigError, find_config, load_config
 from edits import handle_edit
+from proposals import handle_proposed_edit
 
-HANDLERS = {"PostToolUse": handle_edit}
+HANDLERS = {
+    "PreToolUse": handle_proposed_edit,
+    "PostToolUse": handle_edit,
+}
 
 
 class ReportingEvent(str, Enum):

@@ -4,7 +4,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
-from pathlib import Path
 
 from comparison import (
     Change,
@@ -12,22 +11,11 @@ from comparison import (
     Problem,
     find_branch_point,
     find_new_problems,
-    find_root,
     list_changes,
 )
-from config import Config, Language, Project
-from linters import LINTERS, check_with_team_linter
-
-EXTENSIONS = {
-    ".cts": Language.TYPESCRIPT,
-    ".json": Language.JSON,
-    ".mts": Language.TYPESCRIPT,
-    ".py": Language.PYTHON,
-    ".pyi": Language.PYTHON,
-    ".rs": Language.RUST,
-    ".ts": Language.TYPESCRIPT,
-    ".tsx": Language.TYPESCRIPT,
-}
+from config import Config
+from linters import LINTERS, Linter, check_with_team_linter
+from projects import EditedFile, find_edited_file
 
 
 @dataclass
@@ -37,38 +25,21 @@ class Findings:
 
 
 def handle_edit(event: dict, config: Config) -> dict:
-    root = find_root(event["cwd"])
-    file = Path(event["tool_input"]["file_path"]).resolve()
-    if root not in file.parents:
+    edited = find_edited_file(event, config)
+    if edited is None:
         return {}
-    path = str(file.relative_to(root))
-    project = find_project(config, path)
-    if project is None:
-        return {}
-    return _build_output(_run_checks(_list_checks(root, config, project, path)))
+    return _build_output(_run_checks(_list_checks(edited, config)))
 
 
-def find_project(config: Config, path: str) -> Project | None:
-    language = EXTENSIONS.get(Path(path).suffix)
-    parents = [str(parent) for parent in Path(path).parents]
-    matches = [
-        project
-        for project in config.projects
-        if project.language == language and str(Path(project.path)) in parents
-    ]
-    return max(matches, key=lambda p: len(Path(p.path).parts), default=None)
-
-
-def _list_checks(
-    root: Path, config: Config, project: Project, path: str
-) -> list[Callable[[], list[str]]]:
+def _list_checks(edited: EditedFile, config: Config) -> list[Callable[[], list[str]]]:
+    project = edited.project
     checks = [
-        partial(_check_with_linter, root, config, path, linter)
+        partial(_check_with_linter, edited, config, linter)
         for linter in LINTERS
         if project.language in linter.languages
     ]
     if project.lint and "{files}" in project.lint:
-        checks.append(partial(_check_with_team, root, project, path))
+        checks.append(partial(_check_with_team, edited))
     return checks
 
 
@@ -99,15 +70,16 @@ def _run_check(check: Callable[[], list[str]]) -> Findings:
         return Findings(skipped=[str(error)])
 
 
-def _check_with_linter(root: Path, config: Config, path: str, linter) -> list[str]:
+def _check_with_linter(edited: EditedFile, config: Config, linter: Linter) -> list[str]:
+    root = edited.root
     branch_point = find_branch_point(root, config.base_branch)
-    changes = _select_change(list_changes(root, branch_point), path)
+    changes = _select_change(list_changes(root, branch_point), edited.path)
     problems = find_new_problems(root, branch_point, changes, linter.check_files)
     return [_describe_problem(problem) for problem in problems]
 
 
-def _check_with_team(root: Path, project: Project, path: str) -> list[str]:
-    failure = check_with_team_linter(root, project, path)
+def _check_with_team(edited: EditedFile) -> list[str]:
+    failure = check_with_team_linter(edited.root, edited.project, edited.path)
     return [failure] if failure else []
 
 
