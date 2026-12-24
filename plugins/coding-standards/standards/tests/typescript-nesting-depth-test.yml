@@ -1,9 +1,0 @@
-id: typescript-nesting-depth
-valid:
-  - |
-    function run() { if (a) { for (const x of y) { b(); } } }
-  - |
-    function run() { if (a) { x(); } else if (b) { y(); } else if (c) { z(); } else if (d) { w(); } }
-invalid:
-  - |
-    function run() { if (a) { for (const x of y) { while (b) { c(); } } } }

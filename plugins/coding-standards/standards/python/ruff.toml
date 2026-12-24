@@ -1,0 +1,9 @@
+# ruff check --config <this file>
+preview = true # too-many-nested-blocks is a preview rule
+
+[lint]
+select = ["PLR1702"]
+explicit-preview-rules = true
+
+[lint.pylint]
+max-nested-blocks = 2 # the function body is the first of the 3 levels

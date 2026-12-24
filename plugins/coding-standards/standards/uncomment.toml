@@ -1,0 +1,32 @@
+# Bans comments, docstrings and doc comments in every language. Fails if this prints anything:
+# uvx uncomment scan -c <this file> <files> | jq -c 'select(.verdict == "remove" or .reason == "keep_marker")'
+# Use scan, which never edits files. Plain `uncomment` deletes comments, and --check lets `~keep` through.
+[global]
+remove_todos = true
+remove_fixme = true
+remove_docs = true
+use_default_ignores = false
+respect_gitignore = false
+# Only comments that tools or licences need
+preserve_patterns = [
+  "biome-ignore",
+  "Copyright",
+  "eslint-disable",
+  "eslint-enable",
+  "fmt: off",
+  "fmt: on",
+  "fmt: skip",
+  "mypy:",
+  "noqa",
+  "oxlint-disable",
+  "pragma: no cover",
+  "prettier-ignore",
+  "pyright:",
+  "<reference ",
+  "SAFETY:",
+  "SPDX-License-Identifier",
+  "@ts-expect-error",
+  "@ts-ignore",
+  "@ts-nocheck",
+  "type: ignore",
+]

@@ -1,8 +1,0 @@
-id: python-function-length
-language: Python
-severity: error
-message: Function is longer than 10 lines. Extract part of it into a well-named function.
-rule:
-  any:
-    - kind: function_definition
-  regex: '\A[^\n]*(\n[^\n]*){10,}'

@@ -1,8 +1,0 @@
-id: rust-function-length
-language: Rust
-severity: error
-message: Function is longer than 10 lines. Extract part of it into a well-named function.
-rule:
-  any:
-    - kind: function_item
-  regex: '\A[^\n]*(\n[^\n]*){10,}'
