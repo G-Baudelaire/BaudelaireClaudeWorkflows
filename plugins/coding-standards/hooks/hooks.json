@@ -1,32 +1,17 @@
 {
   "description": "Checks agent-written code. Does nothing in repos where /setup has not been run.",
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pipeline.py"
-            ],
-            "timeout": 10,
-            "onFailure": "continue"
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|Bash",
+        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "python3",
+            "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pipeline.py"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/ask-suppression.sh"
             ],
-            "timeout": 1800,
+            "timeout": 10,
             "onFailure": "continue"
           }
         ]
@@ -38,27 +23,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3",
+            "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pipeline.py"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check-edit.sh"
             ],
-            "timeout": 60,
-            "onFailure": "continue"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/pipeline.py"
-            ],
-            "timeout": 1800,
-            "onFailure": "continue"
+            "timeout": 60
           }
         ]
       }
