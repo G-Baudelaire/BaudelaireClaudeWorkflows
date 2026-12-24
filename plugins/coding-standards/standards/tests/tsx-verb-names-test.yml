@@ -1,0 +1,23 @@
+id: tsx-verb-names
+valid:
+  - |
+    function loadUser() {}
+  - |
+    const loadUser = () => {};
+  - |
+    const user = 1;
+  - |
+    class A { constructor() {} }
+  - |
+    class A { get name() { return 1; } }
+  - |
+    function UserCard() { return <p>hi</p>; }
+invalid:
+  - |
+    function user() {}
+  - |
+    const user = () => {};
+  - |
+    class A { settings() {} }
+  - |
+    function issueList() {}

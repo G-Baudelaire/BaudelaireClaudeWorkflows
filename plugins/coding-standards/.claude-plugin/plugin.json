@@ -1,0 +1,8 @@
+{
+  "name": "coding-standards",
+  "version": "0.1.0",
+  "description": "Personal coding standards for agent-written code, plus a grilling interview for sharpening plans.",
+  "author": { "name": "Germain McCaulay-Jones" },
+  "license": "MIT",
+  "keywords": ["linting", "standards", "hooks", "planning"]
+}

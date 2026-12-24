@@ -1,0 +1,3 @@
+ruleDirs: [rust, python, typescript, tsx]
+testConfigs:
+  - testDir: tests

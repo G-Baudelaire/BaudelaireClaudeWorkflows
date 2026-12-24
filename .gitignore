@@ -16,6 +16,7 @@
 /plugins/*
 !/plugins/programming-coach/
 !/plugins/flash-cards/
+!/plugins/coding-standards/
 
 # Skills: ignore the synced ones from claude.ai, keep only our own (add as `!/skills/<name>/`)
 /skills/*

@@ -1,0 +1,9 @@
+id: rust-nesting-depth
+valid:
+  - |
+    fn run() { if a { for x in y { b(); } } }
+  - |
+    fn run() { if a { x(); } else if b { y(); } else if c { z(); } else if d { w(); } }
+invalid:
+  - |
+    fn run() { if a { for x in y { while b { c(); } } } }

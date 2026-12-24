@@ -1,0 +1,26 @@
+id: rust-function-length
+valid:
+  - |
+    fn run() {
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+    }
+invalid:
+  - |
+    fn run() {
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+    }

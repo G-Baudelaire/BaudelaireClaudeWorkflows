@@ -1,0 +1,30 @@
+id: tsx-nesting-depth
+language: Tsx
+severity: warning
+message: Code here is indented more than 3 levels into its function. Consider extracting a function.
+utils:
+  boundary:
+    any:
+      - kind: function_declaration
+      - kind: function_expression
+      - kind: arrow_function
+      - kind: method_definition
+  control:
+    any:
+      - kind: if_statement
+      - kind: for_statement
+      - kind: for_in_statement
+      - kind: while_statement
+      - kind: do_statement
+      - kind: switch_statement
+      - kind: try_statement
+    not:
+      inside: { kind: else_clause }
+rule:
+  matches: control
+  inside:
+    stopBy: { matches: boundary }
+    matches: control
+    inside:
+      stopBy: { matches: boundary }
+      matches: control

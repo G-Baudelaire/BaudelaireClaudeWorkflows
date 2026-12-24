@@ -1,0 +1,26 @@
+id: python-function-length
+valid:
+  - |
+    def run():
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+invalid:
+  - |
+    def run():
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()
+        a()

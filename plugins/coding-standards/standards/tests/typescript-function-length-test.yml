@@ -1,0 +1,75 @@
+id: typescript-function-length
+valid:
+  - |
+    function run() {
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+    }
+  - |
+    describe('x', () => {
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+    });
+invalid:
+  - |
+    function run() {
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+    }
+  - |
+    const run = () => {
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+      a();
+    };
+  - |
+    class A {
+      run() {
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+        a();
+      }
+    }

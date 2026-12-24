@@ -1,0 +1,24 @@
+id: python-nesting-depth
+valid:
+  - |
+    def run():
+        if a:
+            for x in y:
+                b()
+  - |
+    def run():
+        if a:
+            x()
+        elif b:
+            y()
+        elif c:
+            z()
+        elif d:
+            w()
+invalid:
+  - |
+    def run():
+        if a:
+            for x in y:
+                while b:
+                    c()
