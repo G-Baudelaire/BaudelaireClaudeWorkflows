@@ -1,0 +1,8 @@
+certifi==2026.11.20
+flake8==7.4.1
+flake8-functions==0.1.0
+mccabe==0.7.0
+pycodestyle==2.15.0
+pyflakes==4.0.3
+ruff==0.17.8
+uncomment==3.10.4

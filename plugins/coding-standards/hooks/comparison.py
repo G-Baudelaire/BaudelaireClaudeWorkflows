@@ -13,7 +13,11 @@ RENAMED = "R"
 ADDED = "A"
 
 
-class BranchPointError(Exception):
+class CheckSkipped(Exception):
+    pass
+
+
+class BranchPointError(CheckSkipped):
     pass
 
 
@@ -39,6 +43,11 @@ class Problem:
 Check = Callable[[Path, "list[str]"], "list[Problem]"]
 
 
+def find_root(cwd: str) -> Path:
+    result = _run_git(Path(cwd), "rev-parse", "--show-toplevel")
+    return Path(result.stdout.strip()).resolve()
+
+
 def find_branch_point(root: Path, base_branch: str) -> str:
     for base in (f"origin/{base_branch}", base_branch):
         result = _run_git(root, "merge-base", base, "HEAD", check=False)
@@ -47,9 +56,12 @@ def find_branch_point(root: Path, base_branch: str) -> str:
     raise BranchPointError(f"no commit shared with {base_branch!r}")
 
 
-def find_new_problems(root: Path, branch_point: str, check: Check) -> list[Problem]:
-    changes = list_changes(root, branch_point)
+def find_new_problems(
+    root: Path, branch_point: str, changes: list[Change], check: Check
+) -> list[Problem]:
     current = check(root, [change.path for change in changes])
+    if not current:
+        return []
     previous = _check_old_files(root, branch_point, changes, check)
     return _subtract_problems(current, previous)
 

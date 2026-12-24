@@ -107,7 +107,9 @@ def assert_silent(result):
 
 
 def run_hook(cwd, event_name):
-    event = json.dumps({"hook_event_name": event_name, "cwd": str(cwd)})
+    tool_input = {"file_path": str(cwd / "notes.txt")}
+    details = {"cwd": str(cwd), "tool_input": tool_input}
+    event = json.dumps({"hook_event_name": event_name, **details})
     command = [sys.executable, HOOKS / "pipeline.py"]
     return subprocess.run(
         command, input=event, capture_output=True, text=True, check=False

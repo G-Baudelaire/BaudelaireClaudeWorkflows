@@ -5,8 +5,9 @@ import sys
 from enum import Enum
 
 from config import ConfigError, find_config, load_config
+from edits import handle_edit
 
-HANDLERS: dict = {}
+HANDLERS = {"PostToolUse": handle_edit}
 
 
 class ReportingEvent(str, Enum):

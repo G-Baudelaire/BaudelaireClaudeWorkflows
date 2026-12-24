@@ -6,7 +6,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "hooks"))
 
-from comparison import BranchPointError, Problem, find_branch_point, find_new_problems
+from comparison import (
+    BranchPointError,
+    Problem,
+    find_branch_point,
+    find_new_problems,
+    list_changes,
+)
 
 PADDING = "".join(f"line {number}\n" for number in range(20))
 
@@ -102,7 +108,8 @@ def write_file(repo, name, content):
 
 def list_new_subjects(repo):
     branch_point = find_branch_point(repo, "main")
-    problems = find_new_problems(repo, branch_point, check_bad_lines)
+    changes = list_changes(repo, branch_point)
+    problems = find_new_problems(repo, branch_point, changes, check_bad_lines)
     return [(problem.file, problem.subject) for problem in problems]
 
 
