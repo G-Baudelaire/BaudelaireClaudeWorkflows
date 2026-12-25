@@ -11,6 +11,13 @@ LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
 NESTED = "def run():\n if a:\n  for x in y:\n   while b:\n    c()\n"
 LONG_TS = "function run() {\n" + "  a();\n" * 11 + "}\n"
+CARGO = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
+CALLS = "    call();\n" * 40
+RUST = f"#![deny(warnings)]\npub fn call() {{}}\npub fn old_long() {{\n{CALLS}}}\n"
+NESTED_RUST = (
+    "pub fn deep(b: bool) {\n    if b {\n        for _ in 0..2 {\n"
+    "            if b {\n                call();\n            }\n        }\n    }\n}\n"
+)
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 
 
@@ -120,6 +127,88 @@ def test_does_nothing_when(repo, tmp_path, reason):
     assert repo.propose("a.py", "Write", content="x  # noqa\n") is None
 
 
+def test_done_checks_files_changed_outside_the_edit_tool(repo):
+    repo.write("a file.py", LONG)
+    repo.write("i.ts", "run();\n")
+    repo.write("[id].ts", LONG_TS)
+    result = repo.finish()
+    assert result.returncode == 2
+    assert "a file.py: CFQ" in result.stderr
+    assert "[id].ts: The function" in result.stderr
+
+
+def test_done_runs_the_team_checks(repo):
+    repo.configure("echo bad style; exit 1", "true", 'echo "saw $changed"; exit 3')
+    repo.write("a.py", "a = 1\n")
+    result = repo.finish()
+    assert result.returncode == 2
+    assert "bad style" in result.stderr
+    assert "saw a.py" in result.stderr
+
+
+def test_done_reports_missing_team_tools_without_blocking(repo):
+    repo.configure("no-such-tool")
+    repo.write("a.py", "a = 1\n")
+    result = repo.finish()
+    assert result.returncode == 0
+    assert "no-such-tool could not run" in json.loads(result.stdout)["systemMessage"]
+
+
+def test_done_runs_again_only_after_a_change(repo, tmp_path):
+    log = tmp_path / "log"
+    repo.configure(f"echo run >> {log}")
+    assert_silent(repo.finish())
+    assert not log.exists()
+    for content in ("a = 1\n", "a = 1\n", "a = 2\n"):
+        repo.write("a.py", content)
+        assert_silent(repo.finish())
+    assert log.read_text() == "run\nrun\n"
+
+
+def test_done_allows_failing_tests_until_code_changes(repo):
+    repo.configure("echo red; exit 1")
+    repo.write("test_size.py", "a = 1\n")
+    assert_silent(repo.finish())
+    repo.write("size.py", "a = 1\n")
+    assert "red" in repo.finish().stderr
+
+
+def test_done_blocks_once_then_reports(repo):
+    repo.write("a.py", LONG)
+    result = repo.finish(stop_hook_active=True)
+    assert result.returncode == 0
+    assert "CFQ" in json.loads(result.stdout)["systemMessage"]
+
+
+def test_done_lists_new_suppressions_without_blocking(repo):
+    repo.write("a.py", "import os  # noqa\n")
+    result = repo.finish()
+    assert result.returncode == 0
+    assert "a.py: # noqa" in json.loads(result.stdout)["systemMessage"]
+    assert_silent(repo.finish())
+
+
+def test_done_exempts_old_rust_problems(rust):
+    grown = RUST.replace("old_long() {", "old_long() {\n    call();")
+    rust.write("app/src/lib.rs", grown + "pub fn small() {}\n")
+    assert_silent(rust.finish())
+
+
+def test_done_reports_only_new_rust_problems(rust):
+    fresh = "pub fn fresh() {\n" + "    call();\n" * 11 + "}\n"
+    rust.write("app/src/lib.rs", RUST + fresh + NESTED_RUST)
+    errors = rust.finish().stderr
+    assert "app/src/lib.rs: this function has too many lines: fn fresh" in errors
+    assert "app/src/lib.rs: this block is too nested" in errors
+    assert "old_long" not in errors
+
+
+def test_done_reports_rust_that_does_not_compile_as_skipped(rust):
+    rust.write("app/src/lib.rs", "pub fn broken() -> u8 {}\n")
+    message = json.loads(rust.finish().stdout)["systemMessage"]
+    assert "cargo clippy could not run in ./app" in message
+
+
 def assert_silent(result):
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
@@ -130,6 +219,17 @@ def repo(tmp_path, plugin_data):
     repo.write("old.py", OLD)
     repo.write("old.json", '{"a": {"b": 1}}\n')
     repo.write(".gitignore", "ignored.py\n")
+    repo.start_branch()
+    repo.config.write_text("base=main\n")
+    return repo
+
+
+@pytest.fixture
+def rust(tmp_path, plugin_data):
+    repo = SampleRepo(tmp_path / "rust", plugin_data)
+    repo.write("app/Cargo.toml", CARGO)
+    repo.write("app/src/lib.rs", RUST)
+    repo.write(".gitignore", "target\nCargo.lock\n")
     repo.start_branch()
     repo.config.write_text("base=main\n")
     return repo
@@ -161,8 +261,18 @@ class SampleRepo:
         output = json.loads(result.stdout or "{}").get("hookSpecificOutput", {})
         return output.get("permissionDecision")
 
+    def configure(self, *checks):
+        lines = "\n".join(checks)
+        self.config.write_text(f"base=main\nchecks='{lines}'\n")
+
+    def finish(self, **details):
+        return self.send("check-done.sh", details)
+
     def run(self, script, tool, **tool_input):
-        event = {"cwd": str(self.path), "tool_name": tool, "tool_input": tool_input}
+        return self.send(script, {"tool_name": tool, "tool_input": tool_input})
+
+    def send(self, script, details):
+        event = {"cwd": str(self.path), **details}
         options = {"env": self.env, "capture_output": True, "text": True}
         command = ["sh", HOOKS / script]
         return subprocess.run(command, input=json.dumps(event), check=False, **options)

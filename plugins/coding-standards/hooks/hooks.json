@@ -31,6 +31,20 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check-done.sh"
+            ],
+            "timeout": 1800
+          }
+        ]
+      }
     ]
   }
 }

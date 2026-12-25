@@ -1,6 +1,8 @@
 [ "${CODING_STANDARDS:-on}" = off ] && exit 0
 hooks=$(cd "$(dirname "$0")" && pwd)
 input=$(cat)
+suppressions='# *(flake8: *noqa|fmt: *(off|skip)|mypy:|noqa|nosec|pragma: *no *cover|pylint: *(disable|skip-file)|pyright:|ruff: *(disable|ignore|noqa)|type: *ignore).*|@ts-(expect-error|ignore|nocheck).*|biome-ignore.*|(c8|istanbul|v8) +ignore.*|(eslint|oxlint)-disable.*|prettier-ignore.*|#!?\[ *((allow|expect) *\(|cfg_attr *\(.*(allow|expect) *\(|rustfmt::skip).*'
+list_suppressions() { grep -oE "$suppressions" | sort; }
 field() { printf '%s' "$input" | jq -r "$1 // empty"; }
 
 cd "$(field .cwd)" || exit 0
