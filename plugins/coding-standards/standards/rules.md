@@ -1,3 +1,5 @@
+Follow these rules in the code you write. If the team's rules conflict with them, the team's rules win.
+
 1. Method names should generally start with verbs.
 2. Class names should be nouns.
 3. Turn each requirement into a test.

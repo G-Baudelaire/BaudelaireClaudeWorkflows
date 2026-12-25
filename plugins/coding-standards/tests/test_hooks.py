@@ -131,6 +131,14 @@ def test_does_nothing_when(repo, tmp_path, reason):
         repo.path = tmp_path
     assert_silent(repo.edit("a.py", LONG))
     assert repo.propose("a.py", "Write", content="x  # noqa\n") is None
+    assert_silent(repo.start("SessionStart"))
+
+
+@pytest.mark.parametrize("event", ["SessionStart", "SubagentStart"])
+def test_loads_the_rules(repo, event):
+    output = json.loads(repo.start(event).stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == event
+    assert "Class names should be nouns." in output["additionalContext"]
 
 
 def test_done_checks_files_changed_outside_the_edit_tool(repo):
@@ -382,6 +390,9 @@ class SampleRepo:
 
     def finish(self, **details):
         return self.send("check-done.sh", details)
+
+    def start(self, event):
+        return self.send("load-rules.sh", {"hook_event_name": event})
 
     def push(self, command):
         return self.run("check-push.sh", "Bash", command=command)
