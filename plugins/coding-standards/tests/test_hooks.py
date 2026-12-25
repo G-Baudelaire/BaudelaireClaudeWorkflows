@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 HOOKS = Path(__file__).parents[1] / "hooks"
+WRITE_PAGE = HOOKS.parent / "skills" / "setup" / "write-page.sh"
 CALL = "    a()\n"
 LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
@@ -329,6 +330,23 @@ def test_done_reports_rust_that_does_not_compile_as_skipped(rust):
     assert "cargo clippy could not run in ./app" in message
 
 
+def test_setup_page_explains_the_config(repo):
+    settings = "base=main\nchecks='a <b> && c | d'\nleft_out='deploy: x'\n"
+    repo.config.write_text(settings)
+    page = Path(repo.write_page().stdout.strip())
+    text = page.read_text()
+    assert "<li><code>a &lt;b&gt; &amp;&amp; c | d</code></li>" in text
+    assert "<li>deploy: x</li>" in text
+    assert "<p>None</p>" in text
+    assert "<li>Class names should be nouns.</li>" in text
+    assert ".html" not in repo.list_untracked()
+
+
+def test_setup_page_rejects_a_broken_config(repo):
+    repo.config.write_text("checks='it's broken\n")
+    assert repo.write_page().returncode != 0
+
+
 def assert_silent(result):
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
@@ -396,6 +414,14 @@ class SampleRepo:
 
     def push(self, command):
         return self.run("check-push.sh", "Bash", command=command)
+
+    def write_page(self):
+        options = {"cwd": self.path, "capture_output": True, "text": True}
+        return subprocess.run(["sh", WRITE_PAGE], check=False, **options)
+
+    def list_untracked(self):
+        command = ["git", "status", "--short"]
+        return subprocess.check_output(command, cwd=self.path, text=True)
 
     def run(self, script, tool, **tool_input):
         return self.send(script, {"tool_name": tool, "tool_input": tool_input})
