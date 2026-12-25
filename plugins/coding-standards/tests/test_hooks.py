@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 HOOKS = Path(__file__).parents[1] / "hooks"
-WRITE_PAGE = HOOKS.parent / "skills" / "setup" / "write-page.sh"
+SETUP = HOOKS.parent / "skills" / "setup"
 CALL = "    a()\n"
 LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
@@ -347,6 +347,37 @@ def test_setup_page_rejects_a_broken_config(repo):
     assert repo.write_page().returncode != 0
 
 
+def test_setup_tries_each_check_once(repo):
+    repo.git("checkout", "-q", "main")
+    repo.configure("true", "echo bad; exit 1", "no-such-tool", push_checks="true")
+    output = repo.try_checks().stdout
+    assert output.count("PASSED") == 1
+    assert "s: echo bad; exit 1\n    bad\n" in output
+    assert "COULD NOT RUN" in output
+
+
+def test_setup_stops_when_a_check_edits_files(repo):
+    repo.git("checkout", "-q", "main")
+    repo.configure('test -n "$changed" && echo >> old.py', "echo next")
+    output = repo.try_checks().stdout
+    assert "STOPPED: that command changed files:\n M old.py" in output
+    assert "echo next" not in output
+
+
+@pytest.mark.parametrize("state", ["another branch", "uncommitted changes"])
+def test_setup_tries_nothing_with(repo, state):
+    repo.configure("true")
+    if state == "another branch":
+        repo.write("a.md", "a\n")
+        repo.commit()
+    else:
+        repo.git("checkout", "-q", "main")
+        repo.write("a.md", "a\n")
+    result = repo.try_checks()
+    assert result.returncode == 1
+    assert "Not tried" in result.stdout
+
+
 def assert_silent(result):
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
@@ -416,8 +447,14 @@ class SampleRepo:
         return self.run("check-push.sh", "Bash", command=command)
 
     def write_page(self):
+        return self.set_up("write-page.sh")
+
+    def try_checks(self):
+        return self.set_up("try-checks.sh")
+
+    def set_up(self, script):
         options = {"cwd": self.path, "capture_output": True, "text": True}
-        return subprocess.run(["sh", WRITE_PAGE], check=False, **options)
+        return subprocess.run(["sh", SETUP / script], check=False, **options)
 
     def list_untracked(self):
         command = ["git", "status", "--short"]
