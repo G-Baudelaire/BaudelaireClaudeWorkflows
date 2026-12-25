@@ -7,6 +7,7 @@ import pytest
 
 HOOKS = Path(__file__).parents[1] / "hooks"
 SETUP = HOOKS.parent / "skills" / "setup"
+EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
 CALL = "    a()\n"
 LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
@@ -378,6 +379,55 @@ def test_setup_tries_nothing_with(repo, state):
     assert "Not tried" in result.stdout
 
 
+def test_setup_keeps_existing_settings(repo):
+    settings = write_settings_over(repo, {"model": "opus", "permissions": EXISTING})
+    assert settings["model"] == "opus"
+    assert settings["permissions"]["deny"] == ["Read(/.env)"]
+    assert settings["permissions"]["allow"] == ["Bash(ls *)", "Edit(/**)"]
+
+
+def test_setup_allows_only_simple_team_checks(repo):
+    repo.configure("make lint", "jest $changed", "a && b", push_checks="make lint")
+    settings = write_settings_over(repo, write_settings_over(repo, {}))
+    allowed = ["Edit(/**)", "Bash(make lint)", "Bash(jest *)"]
+    assert settings["permissions"]["allow"] == allowed
+    assert settings["permissions"]["disableAutoMode"] == "disable"
+    assert settings["attribution"]["commit"] == ""
+    assert "settings" not in repo.list_untracked()
+
+
+def test_setup_page_suggests_files_not_banned_yet(repo):
+    write_settings_over(repo, {"permissions": EXISTING})
+    repo.config.write_text("base=main\nsecret_files='.env\nconfig/a.key'\n")
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    suggested = text.split("Suggested, not banned yet")[1]
+    assert "Read(/config/a.key)" in suggested
+    assert "Read(/.env)" not in suggested
+    assert "Read(/.env)" in text
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_setup_leaves_settings_alone_when(repo, tracked):
+    repo.write(".claude/settings.local.json", "{}" if tracked else "{broken")
+    if tracked:
+        repo.git("add", "-f", ".claude")
+    assert repo.write_settings().returncode != 0
+    settings = repo.path / ".claude" / "settings.local.json"
+    assert settings.read_text() in ("{}", "{broken")
+
+
+def test_tools_are_installed_once(plugin_data):
+    command = [HOOKS / "install-tools.sh", plugin_data / "tools"]
+    output = subprocess.check_output(command, text=True)
+    assert output == "Tools already installed\n"
+
+
+def write_settings_over(repo, old):
+    repo.write(".claude/settings.local.json", json.dumps(old))
+    assert repo.write_settings().returncode == 0
+    return json.loads((repo.path / ".claude" / "settings.local.json").read_text())
+
+
 def assert_silent(result):
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
@@ -448,6 +498,9 @@ class SampleRepo:
 
     def write_page(self):
         return self.set_up("write-page.sh")
+
+    def write_settings(self):
+        return self.set_up("write-settings.sh")
 
     def try_checks(self):
         return self.set_up("try-checks.sh")

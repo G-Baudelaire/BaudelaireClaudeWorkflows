@@ -14,6 +14,14 @@ list() {
 
 commands() { list "$1" "<code>" "</code>"; }
 
+list_rules() { jq -r ".permissions.$1 // [] | .[]" "$(dirname "$folder")/.claude/settings.local.json" 2>/dev/null || true; }
+
+suggest_bans() {
+  printf '%s\n' "${secret_files:-}" | sed '/./!d; s|.*|Read(/&)|' | while IFS= read -r rule; do
+    list_rules deny | grep -qxF "$rule" || echo "$rule"
+  done
+}
+
 cat > "$folder/coding-standards.html" <<PAGE
 <!DOCTYPE html>
 <html lang="en">
@@ -49,6 +57,17 @@ $(commands "${checks:-}")
 <h3>The team's full pipeline</h3>
 $(commands "${push_checks:-}")
 
+<h2>What Claude may do without asking</h2>
+<p>Reading files, read-only commands such as <code>git status</code>, and the rules below. Anything else asks you first.
+Choose "Yes, and don't ask again" to add a command.</p>
+$(commands "$(list_rules allow)")
+
+<h2>Files Claude can't read</h2>
+$(commands "$(list_rules deny)")
+<h3>Suggested, not banned yet</h3>
+$(commands "$(suggest_bans)")
+<p>To ban one, add it to <code>permissions.deny</code> in <code>.claude/settings.local.json</code>, or ask Claude to.</p>
+
 <h2>Left out of the team's pipeline</h2>
 $(list "${left_out:-}" "" "")
 
@@ -59,7 +78,8 @@ $(list "${left_out:-}" "" "")
 <ul>
 <li>Refresh after the team changes its pipelines: <code>/coding-standards:setup</code></li>
 <li>Work without any of it: <code>CODING_STANDARDS=off claude</code></li>
-<li>Edit or delete the settings: <code>$(echo "$folder" | escape)/coding-standards.sh</code></li>
+<li>Edit the checks, or delete them to stop: <code>$(echo "$folder" | escape)/coding-standards.sh</code></li>
+<li>Edit the permissions: <code>.claude/settings.local.json</code></li>
 </ul>
 <p>Written on $(date '+%-d %B %Y').</p>
 </html>
