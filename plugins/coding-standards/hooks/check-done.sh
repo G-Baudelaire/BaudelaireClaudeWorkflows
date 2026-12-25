@@ -34,12 +34,19 @@ find_new_suppressions() {
   done
 }
 
+count_failures() {
+  grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
+}
+
 run_team_checks() {
   printf '%s\n' "${checks:-}" | grep . | while IFS= read -r check; do
     output=$(sh -c "$check" 2>&1 < /dev/null) && continue
     case $? in
       126 | 127) echo "$check could not run" >> "$work/skipped" ;;
-      *) printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed" ;;
+      *)
+        printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
+        printf '%s\n' "$output" | count_failures >> "$work/counts"
+        ;;
     esac
   done
 }
@@ -56,17 +63,23 @@ set -f
 "$hooks/new-problems.sh" "$base" $changed >> "$work/failed" 2>> "$work/skipped"
 check_rust >> "$work/failed" 2>> "$work/skipped"
 suppressed=$(find_new_suppressions)
+wc -l < "$work/failed" > "$work/counts"
 unset IFS
 uncommitted=$(list_changed HEAD)
 if [ -z "$uncommitted" ] || printf '%s\n' "$uncommitted" | grep -qvE "$test_files"; then run_team_checks; fi
 
-if [ -s "$work/failed" ] && [ "$(field .stop_hook_active)" != true ]; then
-  { echo "Fix these before finishing:"; cat "$work/failed"; } >&2
-  exit 2
+if [ -s "$work/failed" ]; then
+  failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
+  if "$hooks/may-retry.sh" "$failures" "$(field .stop_hook_active)"; then
+    { echo "Fix these before finishing:"; cat "$work/failed"; } >&2
+    exit 2
+  fi
+  jq -n --rawfile failed "$work/failed" '{continue: false, stopReason: "Paused: no progress on these checks. Take a look before continuing.\n\($failed)"}'
+  exit 0
 fi
-if [ -s "$work/failed" ] || [ -s "$work/skipped" ]; then
-  notice="coding-standards, not passing:
-$(cat "$work/failed" "$work/skipped" 2>/dev/null)
+if [ -s "$work/skipped" ]; then
+  notice="coding-standards checks skipped:
+$(cat "$work/skipped")
 "
 else
   echo "$code" > "$passed"

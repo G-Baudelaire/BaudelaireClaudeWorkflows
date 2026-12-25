@@ -173,11 +173,33 @@ def test_done_allows_failing_tests_until_code_changes(repo):
     assert "red" in repo.finish().stderr
 
 
-def test_done_blocks_once_then_reports(repo):
+@pytest.mark.parametrize(
+    "failures, blocked",
+    [
+        ([5, 5, 5], [True, True, False]),
+        ([5, 4, 4, 4], [True, True, True, False]),
+        ([5, 3, 4, 3], [True, True, True, False]),
+        (range(20, 10, -1), [True] * 9 + [False]),
+    ],
+)
+def test_done_pauses_without_progress(repo, tmp_path, failures, blocked):
+    count = tmp_path / "count"
+    repo.configure(f"echo $(cat {count}) failed; exit 1")
+    repo.write("a.py", "a = 1\n")
+    results = []
+    for number, failing in enumerate(failures):
+        count.write_text(str(failing))
+        results.append(repo.finish(stop_hook_active=number > 0))
+    assert [result.returncode == 2 for result in results] == blocked
+    assert json.loads(results[-1].stdout)["continue"] is False
+
+
+def test_done_counts_again_after_a_new_message(repo):
     repo.write("a.py", LONG)
-    result = repo.finish(stop_hook_active=True)
-    assert result.returncode == 0
-    assert "CFQ" in json.loads(result.stdout)["systemMessage"]
+    for continuing in (False, True, False, True):
+        assert repo.finish(stop_hook_active=continuing).returncode == 2
+    paused = json.loads(repo.finish(stop_hook_active=True).stdout)
+    assert "CFQ" in paused["stopReason"]
 
 
 def test_done_lists_new_suppressions_without_blocking(repo):
