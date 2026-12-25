@@ -2,10 +2,9 @@ import html
 import re
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
 
 
-@dataclass(frozen=True)  # noqa: F821
+@dataclass(frozen=True)
 class Note:
     index: int
     fields: tuple[str, ...]
@@ -61,7 +60,7 @@ def _prose(text: str) -> str:
 
 
 def _strip_html(text: str) -> str:
-    text = re.sub(r"<br\s*/?>", " ", text, flags=re.I)
+    text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text).replace("\xa0", " ")
     return re.sub(r"\s+", " ", text).strip()

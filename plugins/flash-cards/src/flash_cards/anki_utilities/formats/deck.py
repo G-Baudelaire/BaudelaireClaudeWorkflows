@@ -14,7 +14,7 @@ class Deck:
 
     def write(self, path: str | Path) -> None:
         notes = [{"index": i, **note.to_note()} for i, note in enumerate(self.notes)]
-        Path(path).write_text(
+        _ = Path(path).write_text(
             json.dumps(
                 {"deck": self.name, "notes": notes}, ensure_ascii=False, indent=1
             ),

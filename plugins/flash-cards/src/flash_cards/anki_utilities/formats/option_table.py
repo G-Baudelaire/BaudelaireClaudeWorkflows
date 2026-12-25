@@ -37,7 +37,7 @@ class OptionTable(Format):
         )
         rows = "".join(
             f"<tr><td><code>{blank(escape(flag), numbers)}</code></td>"
-            f"<td>{blank(meaning, numbers)}</td></tr>"
+            + f"<td>{blank(meaning, numbers)}</td></tr>"
             for flag, meaning in self.options.items()
         )
         return [f'{lead}<br><br><table cellpadding="4">{rows}</table>', self.extra]

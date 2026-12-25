@@ -2,10 +2,19 @@
 # requires-python = ">=3.11"
 # dependencies = ["anki==26.8.1"]
 # ///
-import os, sys, tempfile, shutil
-from anki.collection import (Collection, ImportAnkiPackageRequest, ImportAnkiPackageOptions,
-                             ExportAnkiPackageOptions, DeckIdLimit)
+import os
+import shutil
+import sys
+import tempfile
+
+from anki.collection import (
+    Collection,
+    ExportAnkiPackageOptions,
+    ImportAnkiPackageOptions,
+    ImportAnkiPackageRequest,
+)
 from anki.import_export_pb2 import ImportAnkiPackageUpdateCondition as UC
+
 SRC = sys.argv[1]; W = sys.argv[2]
 REV_ID = 1747648970786
 
@@ -18,7 +27,7 @@ def collaborator():
     col.import_anki_package(ImportAnkiPackageRequest(package_path=SRC,
         options=ImportAnkiPackageOptions(with_scheduling=True)))
     # give history to first 5 reversed notes (both cards)
-    m = [m for m in col.models.all() if m["name"].startswith("Basic (and reversed card)+")][0]
+    m = next(m for m in col.models.all() if m["name"].startswith("Basic (and reversed card)+"))
     other = col.new_note(m); other.fields[0] = "Bonjour"; other.fields[1] = "Hello (French)"
     col.add_note(other, col.decks.id("French"))
     print("  added unrelated note on", m["name"])
@@ -84,9 +93,10 @@ for kind in ["new_type"]:
                 update_notetypes=UC.IMPORT_ANKI_PACKAGE_UPDATE_CONDITION_ALWAYS)))
         log = res.log
         print(f"\n### {kind} merge_notetypes={merge}")
-        print("  log: new=%d updated=%d dup=%d conflicting=%d first_field=%d missing_nt=%d" % (
-            len(log.new), len(log.updated), len(log.duplicate), len(log.conflicting),
-            len(log.first_field_match), len(log.missing_notetype)))
+        print(f"  log: new={len(log.new)} updated={len(log.updated)} "
+              f"dup={len(log.duplicate)} conflicting={len(log.conflicting)} "
+              f"first_field={len(log.first_field_match)} "
+              f"missing_nt={len(log.missing_notetype)}")
         nt = col.models.by_name("Korean vocab (skill)")
         print("  templates:", [t["name"] for t in nt["tmpls"]], "fields:", [f["name"] for f in nt["flds"]])
         print("  collab old ids", [[f.get("id") for f in m["flds"]] + [t.get("id") for t in m["tmpls"]] for m in col.models.all() if m["name"].startswith("Basic (and")])

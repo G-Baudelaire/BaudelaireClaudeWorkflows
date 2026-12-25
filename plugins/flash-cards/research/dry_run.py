@@ -11,7 +11,11 @@ Usage: uv run dry_run.py <collection copy.anki2> <migration.apkg>
 import sys
 from collections import Counter
 
-from anki.collection import Collection, ImportAnkiPackageOptions, ImportAnkiPackageRequest
+from anki.collection import (
+    Collection,
+    ImportAnkiPackageOptions,
+    ImportAnkiPackageRequest,
+)
 from anki.import_export_pb2 import ImportAnkiPackageUpdateCondition as UC
 
 OLD_REVERSED_ID = 1747648970786
@@ -40,9 +44,9 @@ def main(path, pkg):
     after = snapshot(col)
     problems = []
 
-    print("import log: new=%d updated=%d duplicate=%d conflicting=%d missing_notetype=%d" % (
-        len(log.new), len(log.updated), len(log.duplicate), len(log.conflicting),
-        len(log.missing_notetype)))
+    print(f"import log: new={len(log.new)} updated={len(log.updated)} "
+          f"duplicate={len(log.duplicate)} conflicting={len(log.conflicting)} "
+          f"missing_notetype={len(log.missing_notetype)}")
     if len(log.updated) != 242 or log.new or log.conflicting:
         problems.append("unexpected import log")
 

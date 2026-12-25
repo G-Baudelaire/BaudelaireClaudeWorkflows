@@ -17,8 +17,9 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from pathlib import Path
+from typing import TypedDict
 
-from .anki_io import read_deck
 from .checks import (
     Check,
     Code,
@@ -45,6 +46,7 @@ from .checks import (
     untagged,
     vague_back,
 )
+from .deck_reader import read_deck
 from .protocols import Note
 
 DEFAULT_CHECKS: tuple[Check, ...] = (
@@ -75,7 +77,26 @@ def lint(note: Note, checks: Iterable[Check]) -> list[Flag]:
     return [flag for check in checks if (flag := check(note))]
 
 
-def parse_args() -> argparse.Namespace:
+class FlagSummary(TypedDict):
+    rule: str
+    code: Code
+    detail: str
+
+
+class NoteSummary(TypedDict):
+    index: int
+    front: str
+    flags: list[FlagSummary]
+
+
+class Arguments(argparse.Namespace):
+    path: str = ""
+    report: str | None = None
+    json_out: str | None = None
+    max_examples: int = 6
+
+
+def parse_args() -> Arguments:
     argument_parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -89,10 +110,9 @@ def parse_args() -> argparse.Namespace:
     _ = argument_parser.add_argument(
         "--max-examples",
         type=int,
-        default=6,
         help="cards shown per issue in the report",
     )
-    return argument_parser.parse_args()
+    return argument_parser.parse_args(namespace=Arguments())
 
 
 def main() -> None:
@@ -115,8 +135,8 @@ def main() -> None:
         ),
     ]
 
-    results = []
-    by_code = defaultdict(list)
+    results: list[NoteSummary] = []
+    by_code: defaultdict[Code, list[tuple[int, str, str]]] = defaultdict(list)
     for note in notes:
         flags = lint(note, checks)
         if flags:
@@ -135,7 +155,7 @@ def main() -> None:
     # Reading arguments
 
     # Duplicate / near-duplicate fronts (normalised).
-    norm = defaultdict(list)
+    norm: defaultdict[str, list[int]] = defaultdict(list)
     for note in notes:
         # Lowercase and drop trailing punctuation only — stripping all symbols
         # would make "What does % match?" and "What does _ match?" collide.
@@ -178,7 +198,7 @@ def main() -> None:
 
     report = "\n".join(lines)
     if args.report:
-        open(args.report, "w", encoding="utf-8").write(report)
+        _ = Path(args.report).write_text(report, encoding="utf-8")
         print(f"report -> {args.report}")
     else:
         print(report)
@@ -190,11 +210,8 @@ def main() -> None:
         "notes": results,
     }
     if args.json_out:
-        json.dump(
-            summary,
-            open(args.json_out, "w", encoding="utf-8"),
-            indent=2,
-            ensure_ascii=False,
+        _ = Path(args.json_out).write_text(
+            json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         print(f"json   -> {args.json_out}")
 

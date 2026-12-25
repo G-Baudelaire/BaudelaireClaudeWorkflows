@@ -2,12 +2,15 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Self
 
 from .protocols import Note
 
 FRONT_CHAR_LIMIT = 120  # ~2 rendered lines
 FRONT_WORD_LIMIT = 22
 THIN_BACK_WORDS = 4
+CODE_BLOCK = re.compile(r'<div class="code">(.*?)</div>', flags=re.DOTALL)
+PLAIN_INDENT = re.compile(r"(?:^|<br\s*/?>)[ \t]+(\S.{0,30})")
 
 CONTEXT_PATTERNS = [
     r"\bfigure\s*\d",
@@ -103,7 +106,7 @@ class Code(StrEnum):
 
     rule: str  # "1".."8", or "-" for field hygiene
 
-    def __new__(cls, value: str, rule: str) -> "Code":
+    def __new__(cls, value: str, rule: str) -> Self:
         member = str.__new__(cls, value)
         member._value_ = value
         member.rule = rule
@@ -321,7 +324,8 @@ def escaped_line_break(note: Note) -> Flag | None:
 def malformed_html(note: Note) -> Flag | None:
     """Field hygiene: an unknown tag means a raw < swallowed the text after it."""
     for field in note.fields:
-        for name in re.findall(r"</?([A-Za-z][^\s>/]*)", field):
+        for tag in re.finditer(r"</?([A-Za-z][^\s>/]*)", field):
+            name = tag.group(1)
             if name.lower() not in KNOWN_TAGS:
                 return Flag(
                     Code.MALFORMED_HTML, f"unknown tag `<{name}>`: escape `<` as `&lt;`"
@@ -343,10 +347,8 @@ def markdown_markup(note: Note) -> Flag | None:
 def lost_indentation(note: Note) -> Flag | None:
     """Field hygiene: indentation in a code block needs &nbsp;."""
     for field in note.fields:
-        for block in re.findall(
-            r'<div class="code">(.*?)</div>', field, flags=re.DOTALL
-        ):
-            if match := re.search(r"(?:^|<br\s*/?>)[ \t]+(\S.{0,30})", block):
+        for block in CODE_BLOCK.finditer(field):
+            if match := PLAIN_INDENT.search(block.group(1)):
                 return Flag(
                     Code.LOST_INDENTATION,
                     f"indent will collapse before {match.group(1)!r}",
