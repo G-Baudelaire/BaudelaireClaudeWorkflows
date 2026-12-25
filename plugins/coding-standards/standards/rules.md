@@ -3,3 +3,4 @@
 3. Turn each requirement into a test.
 4. When you fix an error, add a test that would have caught it.
 5. Order functions and methods public first, then by order of use.
+6. Squash a branch's commits when merging it into the main branch, not before.

@@ -247,6 +247,59 @@ def test_done_reports_missing_security_tools_without_blocking(repo, tmp_path):
     assert "osv-scanner could not run" in message
 
 
+def test_push_runs_the_full_pipeline(repo):
+    repo.configure("echo quick; exit 1", push_checks="echo full; exit 1")
+    result = repo.push("git push -u origin feature")
+    assert result.returncode == 2
+    assert "full" in result.stderr
+    assert "quick" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command, runs",
+    [
+        ("git push", True),
+        ("cd web && git -C . push --force", True),
+        ("CI=1 git push 2>&1 | tail", True),
+        ("git stash push", False),
+        ("git log $(date)", False),
+        ('git commit -m "check before git push"', False),
+    ],
+)
+def test_push_checks_run_only_for_a_push(repo, command, runs):
+    repo.configure(push_checks="exit 1")
+    assert (repo.push(command).returncode == 2) is runs
+
+
+def test_push_reports_secrets_removed_in_a_later_commit(repo):
+    repo.write("a file.yaml", NEW_TOKEN)
+    repo.commit()
+    repo.write("a file.yaml", "a=1\n")
+    repo.commit()
+    assert_silent(repo.finish())
+    result = repo.push("git push")
+    assert result.returncode == 2
+    assert "a file.yaml: Remove this secret from commit" in result.stderr
+    assert "old.env" not in result.stderr
+    assert NEW_TOKEN not in result.stderr
+
+
+def test_push_must_be_separate_from_the_commit(repo):
+    result = repo.push("git add -A && git commit -m x && git push")
+    assert result.returncode == 2
+    assert "separate command" in result.stderr
+
+
+def test_push_reports_missing_tools_without_blocking(repo, tmp_path):
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    repo.configure(push_checks="no-such-tool")
+    result = repo.push("git push")
+    assert result.returncode == 0
+    message = json.loads(result.stdout)["systemMessage"]
+    assert "gitleaks could not run" in message
+    assert "no-such-tool could not run" in message
+
+
 def test_done_exempts_old_rust_problems(rust):
     grown = RUST.replace("old_long() {", "old_long() {\n    call();")
     rust.write("app/src/lib.rs", grown + "pub fn small() {}\n")
@@ -322,12 +375,16 @@ class SampleRepo:
         output = json.loads(result.stdout or "{}").get("hookSpecificOutput", {})
         return output.get("permissionDecision")
 
-    def configure(self, *checks):
+    def configure(self, *checks, push_checks=""):
         lines = "\n".join(checks)
-        self.config.write_text(f"base=main\nchecks='{lines}'\n")
+        settings = f"base=main\nchecks='{lines}'\npush_checks='{push_checks}'\n"
+        self.config.write_text(settings)
 
     def finish(self, **details):
         return self.send("check-done.sh", details)
+
+    def push(self, command):
+        return self.run("check-push.sh", "Bash", command=command)
 
     def run(self, script, tool, **tool_input):
         return self.send(script, {"tool_name": tool, "tool_input": tool_input})
@@ -344,11 +401,15 @@ class SampleRepo:
         path.write_text(content)
 
     def start_branch(self):
-        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
         self.git("init", "-q", "-b", "main")
-        self.git("add", "-A")
-        self.git(*identity, "commit", "-q", "-m", "first")
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/main", "main")
         self.git("checkout", "-q", "-b", "feature")
+
+    def commit(self):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        self.git("add", "-A")
+        self.git(*identity, "commit", "-q", "-m", "change")
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.path, check=True)

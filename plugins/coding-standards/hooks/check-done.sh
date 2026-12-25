@@ -34,23 +34,6 @@ find_new_suppressions() {
   done
 }
 
-count_failures() {
-  grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
-}
-
-run_team_checks() {
-  printf '%s\n' "${checks:-}" | grep . | while IFS= read -r check; do
-    output=$(sh -c "$check" 2>&1 < /dev/null) && continue
-    case $? in
-      126 | 127) echo "$check could not run" >> "$work/skipped" ;;
-      *)
-        printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
-        printf '%s\n' "$output" | count_failures >> "$work/counts"
-        ;;
-    esac
-  done
-}
-
 commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD 2>/dev/null)
 changed=$(list_changed "${commit:-HEAD}")
 export changed
@@ -67,7 +50,7 @@ suppressed=$(find_new_suppressions)
 cat "$work/failed" "$work/security" | wc -l > "$work/counts"
 unset IFS
 uncommitted=$(list_changed HEAD)
-if [ -z "$uncommitted" ] || printf '%s\n' "$uncommitted" | grep -qvE "$test_files"; then run_team_checks; fi
+if [ -z "$uncommitted" ] || printf '%s\n' "$uncommitted" | grep -qvE "$test_files"; then run_team_checks "${checks:-}"; fi
 cat "$work/security" >> "$work/failed"
 
 if [ -s "$work/failed" ]; then
