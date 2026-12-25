@@ -17,6 +17,7 @@ preserve_patterns = [
   "fmt: off",
   "fmt: on",
   "fmt: skip",
+  "gitleaks:allow",
   "istanbul ignore",
   "mypy:",
   "noqa",

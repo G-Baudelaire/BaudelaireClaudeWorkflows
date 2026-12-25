@@ -8,7 +8,7 @@ ask() {
 }
 
 case $(basename "$path") in
-  .clippy.toml | clippy.toml | .flake8 | .mypy.ini | mypy.ini | .pylintrc | pylintrc | pyrightconfig.json | .ruff.toml | ruff.toml | .rustfmt.toml | rustfmt.toml | \
+  .clippy.toml | clippy.toml | .flake8 | .gitleaks.toml | .gitleaksignore | .mypy.ini | mypy.ini | osv-scanner.toml | .pylintrc | pylintrc | pyrightconfig.json | .ruff.toml | ruff.toml | .rustfmt.toml | rustfmt.toml | \
     biome.json* | .oxlintrc.json* | .eslintrc* | .eslintignore | eslint.config.* | .prettierrc* | .prettierignore | prettier.config.* | tsconfig*.json | .pre-commit-config.yaml)
     ask "Allow this change to linter settings in $(basename "$path")?" ;;
   *.py | *.pyi | *.rs | *.ts | *.tsx | *.mts | *.cts) ;;

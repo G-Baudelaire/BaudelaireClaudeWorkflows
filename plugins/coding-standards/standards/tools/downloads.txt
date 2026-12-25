@@ -1,0 +1,8 @@
+Darwin-arm64 b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz
+Darwin-x86_64 dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz
+Linux-aarch64 e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz
+Linux-x86_64 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+Darwin-arm64 93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5 https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_arm64
+Darwin-x86_64 a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45 https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_amd64
+Linux-aarch64 883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64
+Linux-x86_64 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64

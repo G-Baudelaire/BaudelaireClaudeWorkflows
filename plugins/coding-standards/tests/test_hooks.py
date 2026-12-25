@@ -11,8 +11,12 @@ LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
 NESTED = "def run():\n if a:\n  for x in y:\n   while b:\n    c()\n"
 LONG_TS = "function run() {\n" + "  a();\n" * 11 + "}\n"
+LOCK = 'version = 1\n\n[[package]]\nname = "jinja2"\nversion = "%s"\n'
+LOCK += 'source = { registry = "https://pypi.org/simple" }\n'
 CARGO = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
 CALLS = "    call();\n" * 40
+OLD_TOKEN = "a=ghp_" + "a8Fk29dLmQ0xZr7TbV5nYc3WjH6sPeU1gK4i"
+NEW_TOKEN = "a=ghp_" + "k4Rw81sNpX6vJq2HdB9mTf7ZyC3gLuE5aM0o"
 RUST = f"#![deny(warnings)]\npub fn call() {{}}\npub fn old_long() {{\n{CALLS}}}\n"
 NESTED_RUST = (
     "pub fn deep(b: bool) {\n    if b {\n        for _ in 0..2 {\n"
@@ -88,7 +92,9 @@ def test_reports_a_missing_base_branch_without_blocking(repo):
         ("a.py", "y  # noqa", "y  # noqa\nz  # noqa"),
         ("a.ts", "", "// eslint-disable-next-line no-console"),
         ("a.rs", "", "#![allow(dead_code)]"),
+        ("a.py", "", "# gitleaks:allow"),
         ("web/eslint.config.mjs", "a", "b"),
+        (".gitleaksignore", "a", "b"),
         ("tsconfig.build.json", "true", "false"),
     ],
 )
@@ -210,6 +216,37 @@ def test_done_lists_new_suppressions_without_blocking(repo):
     assert_silent(repo.finish())
 
 
+def test_done_reports_only_new_secrets(repo):
+    repo.write("old.env", OLD_TOKEN + "\nb=1\n")
+    assert_silent(repo.finish())
+    repo.write("a file.yaml", NEW_TOKEN)
+    result = repo.finish()
+    assert result.returncode == 2
+    assert "a file.yaml: Remove this secret: github-pat" in result.stderr
+    assert "old.env" not in result.stderr
+    assert NEW_TOKEN not in result.stderr
+
+
+def test_done_reports_only_new_vulnerabilities(repo):
+    repo.write("old/uv.lock", LOCK % "2.10.0" + "\n")
+    assert_silent(repo.finish())
+    repo.write("new/uv.lock", LOCK % "2.10")
+    result = repo.finish()
+    assert result.returncode == 2
+    assert "new/uv.lock: Vulnerable dependency: jinja2 PYSEC-" in result.stderr
+    assert "old/uv.lock" not in result.stderr
+
+
+def test_done_reports_missing_security_tools_without_blocking(repo, tmp_path):
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    repo.write("a.yaml", NEW_TOKEN)
+    result = repo.finish()
+    assert result.returncode == 0
+    message = json.loads(result.stdout)["systemMessage"]
+    assert "gitleaks could not run" in message
+    assert "osv-scanner could not run" in message
+
+
 def test_done_exempts_old_rust_problems(rust):
     grown = RUST.replace("old_long() {", "old_long() {\n    call();")
     rust.write("app/src/lib.rs", grown + "pub fn small() {}\n")
@@ -240,6 +277,8 @@ def repo(tmp_path, plugin_data):
     repo = SampleRepo(tmp_path / "repo", plugin_data)
     repo.write("old.py", OLD)
     repo.write("old.json", '{"a": {"b": 1}}\n')
+    repo.write("old.env", OLD_TOKEN)
+    repo.write("old/uv.lock", LOCK % "2.10")
     repo.write(".gitignore", "ignored.py\n")
     repo.start_branch()
     repo.config.write_text("base=main\n")

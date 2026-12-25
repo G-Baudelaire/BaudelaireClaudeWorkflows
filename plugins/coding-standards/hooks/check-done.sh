@@ -62,11 +62,13 @@ IFS='
 set -f
 "$hooks/new-problems.sh" "$base" $changed >> "$work/failed" 2>> "$work/skipped"
 check_rust >> "$work/failed" 2>> "$work/skipped"
+"$hooks/new-security-problems.sh" "$commit" $changed > "$work/security" 2>> "$work/skipped"
 suppressed=$(find_new_suppressions)
-wc -l < "$work/failed" > "$work/counts"
+cat "$work/failed" "$work/security" | wc -l > "$work/counts"
 unset IFS
 uncommitted=$(list_changed HEAD)
 if [ -z "$uncommitted" ] || printf '%s\n' "$uncommitted" | grep -qvE "$test_files"; then run_team_checks; fi
+cat "$work/security" >> "$work/failed"
 
 if [ -s "$work/failed" ]; then
   failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
