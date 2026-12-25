@@ -7,6 +7,7 @@ if printf '%s\n' "$command" | grep -qE 'git .*commit'; then
   echo "Commit first, then push in a separate command, so the checks can see the commit." >&2
   exit 2
 fi
+printf '%s' "$input" | sh "$hooks/check-done.sh" > /dev/null || exit 2
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

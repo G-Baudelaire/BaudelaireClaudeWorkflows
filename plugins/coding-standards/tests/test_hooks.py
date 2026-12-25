@@ -30,16 +30,16 @@ NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 @pytest.mark.parametrize(
     "name, content, expected",
     [
-        ("a.py", LONG, "Function run has length"),
+        ("a.py", LONG, "length 11 that exceeds max allowed length 10"),
         ("a.py", NESTED, "Too many nested blocks"),
-        ("a.py", "x = 1  # why\n", "Remove this comment: # why"),
+        ("a.py", "x = 1  # why\n", "a.py:1: Remove this comment: # why"),
         ("a.py", "def run(:\n", "a.py"),
         ("a.rs", "// why\nfn run() {}\n", "Remove this comment: // why"),
-        ("a.ts", LONG_TS, "`run` has too many lines"),
+        ("a.ts", LONG_TS, "Maximum allowed is 10"),
         ("a.ts", NESTED_TS, "nested too deeply"),
         ("a.ts", "function (\n", "a.ts"),
-        ("a folder/a.tsx", "// why\nrun();\n", "a folder/a.tsx: Remove this comment"),
-        ("a.json", '{"a": {"b": 1}}\n', "a.json: Put every key"),
+        ("a folder/a.tsx", "// why\nrun();\n", "a folder/a.tsx:1: Remove this comment"),
+        ("a.json", '{"a": {"b": 1}}\n', "a.json:1: Put every key"),
         ("old.py", OLD + "\n\n" + LONG, "Function run has length"),
     ],
 )
@@ -149,8 +149,8 @@ def test_done_checks_files_changed_outside_the_edit_tool(repo):
     repo.write("[id].ts", LONG_TS)
     result = repo.finish()
     assert result.returncode == 2
-    assert "a file.py: CFQ" in result.stderr
-    assert "[id].ts: The function" in result.stderr
+    assert "a file.py:1:1: CFQ" in result.stderr
+    assert "[id].ts:1:1: The function" in result.stderr
 
 
 def test_done_runs_the_team_checks(repo):
@@ -294,6 +294,14 @@ def test_push_reports_secrets_removed_in_a_later_commit(repo):
     assert NEW_TOKEN not in result.stderr
 
 
+def test_push_runs_the_done_checks_without_using_up_attempts(repo):
+    repo.write("a.py", LONG)
+    for _ in range(4):
+        result = repo.push("git push")
+        assert result.returncode == 2
+        assert "a.py:1:1: CFQ001" in result.stderr
+
+
 def test_push_must_be_separate_from_the_commit(repo):
     result = repo.push("git add -A && git commit -m x && git push")
     assert result.returncode == 2
@@ -320,7 +328,7 @@ def test_done_reports_only_new_rust_problems(rust):
     fresh = "pub fn fresh() {\n" + "    call();\n" * 11 + "}\n"
     rust.write("app/src/lib.rs", RUST + fresh + NESTED_RUST)
     errors = rust.finish().stderr
-    assert "app/src/lib.rs: this function has too many lines: fn fresh" in errors
+    assert "app/src/lib.rs: this function has too many lines (limit 10): fn fresh" in errors
     assert "app/src/lib.rs: this block is too nested" in errors
     assert "old_long" not in errors
 
@@ -328,7 +336,7 @@ def test_done_reports_only_new_rust_problems(rust):
 def test_done_reports_rust_that_does_not_compile_as_skipped(rust):
     rust.write("app/src/lib.rs", "pub fn broken() -> u8 {}\n")
     message = json.loads(rust.finish().stdout)["systemMessage"]
-    assert "cargo clippy could not run in ./app" in message
+    assert "cargo clippy could not run in app" in message
 
 
 def test_setup_page_explains_the_config(repo):
@@ -494,7 +502,9 @@ class SampleRepo:
         return self.send("load-rules.sh", {"hook_event_name": event})
 
     def push(self, command):
-        return self.run("check-push.sh", "Bash", command=command)
+        details = {"tool_name": "Bash", "tool_input": {"command": command}}
+        event = {"hook_event_name": "PreToolUse", **details}
+        return self.send("check-push.sh", event)
 
     def write_page(self):
         return self.set_up("write-page.sh")

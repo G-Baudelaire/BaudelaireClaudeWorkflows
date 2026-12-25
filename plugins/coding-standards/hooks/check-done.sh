@@ -23,7 +23,8 @@ check_rust() {
     dirname "$manifest"
   done | sort -u | while IFS= read -r folder; do
     folder=${folder#"$root"}
-    "$hooks/new-rust-problems.sh" "$commit" "./${folder#/}"
+    folder=${folder#/}
+    "$hooks/new-rust-problems.sh" "$commit" "${folder:-.}"
   done
 }
 
@@ -55,8 +56,8 @@ cat "$work/security" >> "$work/failed"
 
 if [ -s "$work/failed" ]; then
   failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
-  if "$hooks/may-retry.sh" "$failures" "$(field .stop_hook_active)"; then
-    { echo "Fix these before finishing:"; cat "$work/failed"; } >&2
+  if [ "$(field .hook_event_name)" = PreToolUse ] || "$hooks/may-retry.sh" "$failures" "$(field .stop_hook_active)"; then
+    { echo "Fix these first:"; cat "$work/failed"; } >&2
     exit 2
   fi
   jq -n --rawfile failed "$work/failed" '{continue: false, stopReason: "Paused: no progress on these checks. Take a look before continuing.\n\($failed)"}'

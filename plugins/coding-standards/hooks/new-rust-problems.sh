@@ -3,7 +3,8 @@ set -eu
 standards=$(cd "$(dirname "$0")/../standards" && pwd)
 commit=$1
 workspace=$2
-cache=$(git rev-parse --absolute-git-dir)/coding-standards-clippy/$commit/$workspace
+version=$(cat "$0" "$standards/rust/clippy.toml" | shasum | cut -c1-12)
+cache=$(git rev-parse --absolute-git-dir)/coding-standards-clippy/$version/$commit/$workspace
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -14,8 +15,8 @@ run_clippy() {
   jq -r --arg folder "$workspace" 'select(.reason == "compiler-message") | .message
     | select(.code.code == "clippy::too_many_lines" or .code.code == "clippy::excessive_nesting")
     | .spans[0] as $span | ($span.text[0].text | capture("(?<name>fn \\w+)").name // ltrimstr(" ")) as $code
-    | "\($folder)/\($span.file_name): \(.message | sub(" \\(.*"; "")): \($code)\t\($span.line_start)"' "$work/output" |
-    sort -u | cut -f1 | sort
+    | "\($folder)/\($span.file_name | ltrimstr("./")): \(.message | sub("\\([0-9]+/(?<limit>[0-9]+)\\)"; "(limit \(.limit))")): \($code)\t\($span.line_start)"' "$work/output" |
+    sort -u | cut -f1 | sed 's|^\./||' | sort
 }
 
 run_clippy "$workspace" > "$work/new"

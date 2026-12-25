@@ -18,7 +18,7 @@
     {
       "name": "coding-standards",
       "source": "./plugins/coding-standards",
-      "description": "Personal coding standards for agent-written code, plus a grilling interview (by Matt Pocock) for sharpening plans."
+      "description": "/coding-standards:setup makes Claude's code pass your own standards and the team's checks, without changing the team's repo. Also includes a grilling interview (by Matt Pocock) for sharpening plans."
     }
   ]
 }

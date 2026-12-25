@@ -17,6 +17,9 @@ done
 "$hooks/lint.sh" "$@" > "$work/new.txt"
 (cd "$work/old" && "$hooks/lint.sh" "$@") > "$work/old.txt"
 for side in old new; do
-  sed -E 's/([^A-Za-z0-9_])[0-9]+/\1/g; s/::+/:/' "$work/$side.txt" | sort > "$work/$side.sorted"
+  sed -E 's/([^A-Za-z0-9_])[0-9]+/\1/g' "$work/$side.txt" > "$work/$side.keys"
 done
-comm -13 "$work/old.sorted" "$work/new.sorted"
+awk -v old="$work/old.keys" -v full="$work/new.txt" '
+  FILENAME == old { known[$0]++; next }
+  { getline line < full; if (known[$0]-- <= 0) print line }
+' "$work/old.keys" "$work/new.keys"

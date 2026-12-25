@@ -4,7 +4,7 @@ standards=$(cd "$(dirname "$0")/../standards" && pwd)
 missing=$(for tool in curl jq npm uv; do command -v "$tool" > /dev/null || echo "$tool"; done)
 [ -z "$missing" ] || { echo "Install these first:" $missing; exit 1; }
 version=$(cat "$0" "$standards"/tools/* | shasum)
-if [ "$version" = "$(cat "$1/version" 2>/dev/null)" ]; then
+if [ "$version" = "$(cat "$1/version" 2>/dev/null)" ] && "$1/python/bin/uncomment" --version > /dev/null 2>&1; then
   echo "Tools already installed"
   exit 0
 fi
