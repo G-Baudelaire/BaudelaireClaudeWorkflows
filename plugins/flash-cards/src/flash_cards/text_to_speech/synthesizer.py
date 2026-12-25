@@ -5,7 +5,6 @@ from io import BytesIO
 from pathlib import Path
 
 from .cache_paths import CachePaths
-from .constants import VOICE
 from .text_normalisation import TextNormalisation
 
 

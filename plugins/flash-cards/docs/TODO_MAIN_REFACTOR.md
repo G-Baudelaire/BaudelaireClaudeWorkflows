@@ -12,7 +12,7 @@ unless a decision below says otherwise.
     `.rule` property, `Check = Callable[[Note], Flag | None]`, the per-note check functions and
     `field_count(expected)`, which builds a check for each deck.
   - `lint_cards.py`: `DEFAULT_CHECKS`, `lint(note, checks)`, `main()`.
-  - `anki_io.py`: `read_deck(path)` for `.txt`/`.tsv`/`.csv` decks.
+  - `deck_reader.py`: `read_deck(path)` for `.txt`/`.tsv`/`.csv` decks.
 - `anki_utilities` is a package, so imports inside it are relative (`from .checks import ...`).
   The script runs as the `lint-cards` entry point (`uv run lint-cards ...`).
 - `Code` needs Python 3.11+ (`StrEnum`), but the system `python3` is 3.10. Run with `uv run`.

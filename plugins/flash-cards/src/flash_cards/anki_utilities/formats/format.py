@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import ClassVar
 
+from ..deck_json import NoteJson
 from ..note_type import NoteType
 
 
@@ -15,7 +16,7 @@ class Format:
     def fields(self) -> list[str]:
         raise NotImplementedError
 
-    def to_note(self) -> dict[str, Any]:
+    def to_note(self) -> NoteJson:
         return {
             "fields": self.fields(),
             "tags": list(self.tags),

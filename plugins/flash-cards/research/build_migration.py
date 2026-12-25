@@ -17,9 +17,13 @@ import os
 import sys
 import tempfile
 
-from anki.collection import (Collection, DeckIdLimit, ExportAnkiPackageOptions,
-                             ImportAnkiPackageOptions, ImportAnkiPackageRequest)
-
+from anki.collection import (
+    Collection,
+    DeckIdLimit,
+    ExportAnkiPackageOptions,
+    ImportAnkiPackageOptions,
+    ImportAnkiPackageRequest,
+)
 from tts import Synthesizer
 
 OLD_REVERSED_ID = 1747648970786
@@ -32,7 +36,7 @@ SLOW_SPEED = 0.6
 # version stays silent until the button is pressed, but media check/export still see it
 AUDIO = ('{{Audio}}{{#AudioSlow}}<span class="slow">{{AudioSlow}}<button type="button" '
          'onclick="this.parentElement.querySelector(\'audio\').play()">'
-         f'{SLOW_SPEED:g}×</button>'
+         f'{SLOW_SPEED:g}\u00d7</button>'
          '</span>{{/AudioSlow}}')
 
 

@@ -1,7 +1,6 @@
 from enum import IntEnum, StrEnum
 from pathlib import Path
 
-
 CACHE_DIR = Path.home() / ".cache" / "korean-flashcards"
 VOICE = "ko_KR-kss-medium"
 

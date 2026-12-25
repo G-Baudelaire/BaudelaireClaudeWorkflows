@@ -54,6 +54,6 @@ class CachePaths:
         if not target.exists():
             tmp = target.with_suffix(".tmp")
             shutil.rmtree(tmp, ignore_errors=True)
-            shutil.copytree(Path(piper.__file__).parent / "espeak-ng-data", tmp)
-            tmp.rename(target)
+            _ = shutil.copytree(Path(piper.__file__).parent / "espeak-ng-data", tmp)
+            _ = tmp.rename(target)
         return target

@@ -13,7 +13,7 @@ DATA = Path(__file__).parent / "data"
 
 def test_report_and_json_match_baseline(tmp_path: Path) -> None:
     report, summary = tmp_path / "lint.md", tmp_path / "lint.json"
-    subprocess.run(
+    _ = subprocess.run(
         [
             sys.executable,
             "-m",

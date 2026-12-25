@@ -9,7 +9,7 @@
 members = ["plugins/flash-cards"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.17"]
+dev = ["basedpyright>=1.40.3", "pytest>=8", "ruff>=0.17"]
 
 [tool.ruff]
 line-length = 88
@@ -17,6 +17,12 @@ target-version = "py312"
 
 [tool.ruff.lint]
 extend-select = ["SIM", "FURB", "RUF"]
+
+[tool.basedpyright]
+include = ["plugins/flash-cards/src", "plugins/flash-cards/tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "recommended"
+failOnWarnings = true
 
 [tool.pytest.ini_options]
 testpaths = ["plugins/flash-cards/tests"]

@@ -1,5 +1,4 @@
 import re
-from collections.abc import Callable
 
 from .constants import BigUnits, Digits, LetterReadings, SmallUnits
 
@@ -22,10 +21,7 @@ class TextNormalisation:
         text = re.sub(r"\(([^)]*)\)", lambda match: match.group(1).split("/")[0], text)
         text = re.sub(r"(\S+?)\s*/\s*\S+", r"\1", text)
         text = re.sub(r"₩\s*([\d,]+)", r"\1원", text)
-        spell_out_number: Callable[..., str] = lambda match: (
-            TextNormalisation.read_sino_korean(int(match.group().replace(",", "")))
-        )
-        text = re.sub(r"\d[\d,]*", spell_out_number, text)
+        text = re.sub(r"\d[\d,]*", TextNormalisation._spell_out_number, text)
         text = re.sub(
             r"[A-Za-z]",
             lambda match: LetterReadings[match.group().upper()] + " ",
@@ -49,6 +45,10 @@ class TextNormalisation:
         if number:
             readings.append(TextNormalisation._read_under_ten_thousand(number))
         return "".join(readings)
+
+    @staticmethod
+    def _spell_out_number(match: re.Match[str]) -> str:
+        return TextNormalisation.read_sino_korean(int(match.group().replace(",", "")))
 
     @staticmethod
     def _read_big_unit(number: int, unit: BigUnits) -> tuple[str | None, int]:
