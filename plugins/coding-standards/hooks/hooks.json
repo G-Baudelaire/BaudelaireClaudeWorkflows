@@ -31,20 +31,6 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/ask-suppression.sh"
-            ],
-            "timeout": 10,
-            "onFailure": "continue"
-          }
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -55,21 +41,6 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/check-push.sh"
             ],
             "timeout": 1800
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/check-edit.sh"
-            ],
-            "timeout": 60
           }
         ]
       }

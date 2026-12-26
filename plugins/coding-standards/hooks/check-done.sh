@@ -1,6 +1,7 @@
 #!/bin/sh
 . "$(dirname "$0")/common.sh"
 test_files='(^|/)(tests?|__tests__)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.(test|spec)\.[cm]?tsx?$'
+linter_settings='(^|/)(\.?(clippy|ruff|rustfmt)\.toml|\.flake8|\.gitleaks(\.toml|ignore)|\.?mypy\.ini|osv-scanner\.toml|\.?pylintrc|pyrightconfig\.json|biome\.jsonc?|\.oxlintrc\.jsonc?|\.(eslint|prettier)(rc[^/]*|ignore)|(eslint|prettier)\.config\.[^/]*|tsconfig[^/]*\.json|\.pre-commit-config\.yaml)$'
 passed=$(git rev-parse --absolute-git-dir)/coding-standards-passed
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -78,5 +79,9 @@ else
   echo "$code" > "$passed"
 fi
 [ -z "$suppressed" ] || notice="${notice:-}New suppressions on this branch:
-$suppressed"
+$suppressed
+"
+settings=$(printf '%s\n' "$changed" | grep -E "$linter_settings")
+[ -z "$settings" ] || notice="${notice:-}Linter settings changed on this branch:
+$settings"
 [ -z "${notice:-}" ] || jq -n --arg notice "$notice" '{systemMessage: $notice}'

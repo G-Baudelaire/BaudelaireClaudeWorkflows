@@ -46,8 +46,9 @@ NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
         ("old.py", OLD + "\n\n" + LONG, "Function run has length"),
     ],
 )
-def test_reports_new_problems(repo, name, content, expected):
-    result = repo.edit(name, content)
+def test_done_reports_new_problems(repo, name, content, expected):
+    repo.write(name, content)
+    result = repo.finish()
     assert result.returncode == 2
     assert expected in result.stderr
     assert "Function old" not in result.stderr
@@ -66,64 +67,57 @@ def test_reports_new_problems(repo, name, content, expected):
         ("old.json", '{"a": {"b": 2}}\n'),
     ],
 )
-def test_accepts_clean_or_exempt_files(repo, name, content):
-    assert_silent(repo.edit(name, content))
+def test_done_accepts_clean_or_exempt_files(repo, name, content):
+    repo.configure("true basedpyright")
+    repo.write(name, content)
+    assert_silent(repo.finish())
 
 
-def test_ignores_files_outside_the_repo(repo, tmp_path):
-    (tmp_path / "outside.py").write_text(LONG)
-    assert_silent(repo.check(tmp_path / "outside.py"))
-
-
-def test_reports_missing_tools_without_blocking(repo, tmp_path):
+def test_done_reports_missing_linters_without_blocking(repo, tmp_path):
     repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
-    result = repo.edit("a.py", LONG)
+    repo.write("a.py", LONG)
+    result = repo.finish()
     assert result.returncode == 0
     assert "ruff could not run" in json.loads(result.stdout)["systemMessage"]
 
 
-def test_reports_a_missing_base_branch_without_blocking(repo):
+def test_done_reports_a_missing_base_branch_without_blocking(repo):
     repo.config.write_text("base=trunk\n")
-    result = repo.edit("a.py", LONG)
+    repo.write("a.py", "a = 1\n")
+    result = repo.finish()
     assert result.returncode == 0
     assert "checks skipped" in json.loads(result.stdout)["systemMessage"]
 
 
 @pytest.mark.parametrize(
-    "name, old, new",
+    "name, content, listed",
     [
-        ("a.py", "x = f()", "x = f()  # type: ignore"),
-        ("a.py", "# noqa: E501", "# noqa"),
-        ("a.py", "y  # noqa", "y  # noqa\nz  # noqa"),
-        ("a.ts", "", "// eslint-disable-next-line no-console"),
-        ("a.rs", "", "#![allow(dead_code)]"),
-        ("a.py", "", "# gitleaks:allow"),
-        ("web/eslint.config.mjs", "a", "b"),
-        (".gitleaksignore", "a", "b"),
-        ("tsconfig.build.json", "true", "false"),
+        ("a.ts", "// eslint-disable-next-line no-console\nrun();\n", "eslint-disable"),
+        ("a.rs", "#![allow(dead_code)]\n", "#![allow(dead_code)]"),
+        ("web/eslint.config.mjs", "b\n", "web/eslint.config.mjs"),
+        (".gitleaksignore", "b\n", ".gitleaksignore"),
+        ("tsconfig.build.json", '{\n  "a": 1\n}\n', "tsconfig.build.json"),
+        ("ruff.toml", "", "ruff.toml"),
     ],
 )
-def test_asks_before_suppressing(repo, name, old, new):
-    assert repo.propose(name, "Edit", old_string=old, new_string=new) == "ask"
+def test_done_lists_silenced_checks_without_blocking(repo, name, content, listed):
+    repo.write(name, content)
+    result = repo.finish()
+    assert result.returncode == 0
+    assert listed in json.loads(result.stdout)["systemMessage"]
 
 
 @pytest.mark.parametrize(
-    "name, old, new",
+    "name, content",
     [
-        ("a.py", "x = f()  # noqa", "x = g()  # noqa"),
-        ("a.py", "x = f()  # noqa", "x = f()"),
-        ("a.rs", "", "#[derive(Debug)]"),
-        ("a.md", "", "Use `# noqa` sparingly."),
+        ("a.rs", "#[derive(Debug)]\nstruct A;\n"),
+        ("a.md", "Use `# noqa` sparingly.\n"),
+        ("my-ruff.toml", ""),
     ],
 )
-def test_allows_ordinary_edits(repo, name, old, new):
-    assert repo.propose(name, "Edit", old_string=old, new_string=new) is None
-
-
-def test_compares_a_rewrite_with_the_file_on_disk(repo):
-    repo.write("a.py", "x = f()  # noqa\n")
-    assert repo.propose("a.py", "Write", content="y = f()  # noqa\n") is None
-    assert repo.propose("a.py", "Write", content="y  # noqa\nz  # noqa\n") == "ask"
+def test_done_does_not_list_ordinary_changes(repo, name, content):
+    repo.write(name, content)
+    assert_silent(repo.finish())
 
 
 @pytest.mark.parametrize("reason", ["switched off", "not set up", "not a repo"])
@@ -134,8 +128,8 @@ def test_does_nothing_when(repo, tmp_path, reason):
         repo.config.unlink()
     if reason == "not a repo":
         repo.path = tmp_path
-    assert_silent(repo.edit("a.py", LONG))
-    assert repo.propose("a.py", "Write", content="x  # noqa\n") is None
+    repo.write("a.py", LONG)
+    assert_silent(repo.finish())
     assert_silent(repo.start("SessionStart"))
 
 
@@ -451,7 +445,7 @@ def test_setup_allows_only_simple_team_checks(repo):
     settings = write_settings_over(repo, write_settings_over(repo, {}))
     allowed = ["Edit(/**)", "Bash(make lint)", "Bash(jest *)"]
     assert settings["permissions"]["allow"] == allowed
-    assert settings["permissions"]["disableAutoMode"] == "disable"
+    assert list(settings["permissions"]) == ["allow"]
     assert settings["attribution"]["commit"] == ""
     assert "settings" not in repo.list_untracked()
 
@@ -530,20 +524,8 @@ class SampleRepo:
     def __init__(self, path, plugin_data):
         self.path = path
         self.config = path / ".git" / "coding-standards.sh"
-        self.env = {**os.environ, "CLAUDE_PLUGIN_DATA": str(plugin_data)}
-
-    def edit(self, name, content):
-        self.write(name, content)
-        return self.check(self.path / name)
-
-    def check(self, path):
-        return self.run("check-edit.sh", "Edit", file_path=str(path))
-
-    def propose(self, name, tool, **details):
-        path = str(self.path / name)
-        result = self.run("ask-suppression.sh", tool, file_path=path, **details)
-        output = json.loads(result.stdout or "{}").get("hookSpecificOutput", {})
-        return output.get("permissionDecision")
+        data = {"CLAUDE_PLUGIN_DATA": str(plugin_data), "CODING_STANDARDS": "on"}
+        self.env = {**os.environ, **data}
 
     def configure(self, *checks, push_checks=""):
         lines = "\n".join(checks)
@@ -582,9 +564,6 @@ class SampleRepo:
     def list_untracked(self):
         command = ["git", "status", "--short"]
         return subprocess.check_output(command, cwd=self.path, text=True)
-
-    def run(self, script, tool, **tool_input):
-        return self.send(script, {"tool_name": tool, "tool_input": tool_input})
 
     def send(self, script, details):
         event = {"cwd": str(self.path), **details}

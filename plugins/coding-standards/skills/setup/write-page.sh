@@ -39,18 +39,15 @@ cat > "$folder/coding-standards.html" <<PAGE
 <p>These checks run only when Claude works, and only on this computer. They cover everything changed on your branch. The team's own git hooks and CI are unchanged.
 Problems that were already on <code>$(echo "$base" | escape)</code> are ignored by your checks, but not by the team's.</p>
 
-<h2>1. When Claude edits a file</h2>
-<p>Your linters check the file, and Claude must fix any new problems: functions over 10 lines, deep nesting, comments, and JSON layout.
-Claude asks you before ignoring a linter rule or changing linter settings.</p>
-
-<h2>2. When Claude finishes</h2>
-<p>Claude can't finish while these fail. It pauses for you after 3 attempts without progress, or 10 in total.</p>
+<h2>1. When Claude finishes</h2>
+<p>Claude can't finish while these fail. It pauses for you after 3 attempts without progress, or 10 in total.
+When they pass, it lists any new suppressions and changed linter settings on your branch.</p>
 <h3>Your checks</h3>
-<ul><li>The linters again, on every changed file, plus Clippy for Rust</li><li>New type problems in Python, including <code>Any</code>, unless the team's quick checks run basedpyright. Needs the project's packages in <code>.venv</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
+<ul><li>New problems in changed files: functions over 10 lines, deep nesting, comments, and JSON layout</li><li>New type problems in Python, including <code>Any</code>, unless the team's quick checks run basedpyright. Needs the project's packages in <code>.venv</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
 <h3>The team's quick checks</h3>
 $(commands "${checks:-}")
 
-<h2>3. Before Claude pushes</h2>
+<h2>2. Before Claude pushes</h2>
 <p>The push is blocked while these fail.</p>
 <h3>Your checks</h3>
 <ul><li>Secrets in any commit not pushed yet</li></ul>
@@ -58,8 +55,7 @@ $(commands "${checks:-}")
 $(commands "${push_checks:-}")
 
 <h2>What Claude may do without asking</h2>
-<p>Reading files, read-only commands such as <code>git status</code>, and the rules below. Anything else asks you first.
-Choose "Yes, and don't ask again" to add a command.</p>
+<p>The rules below. For everything else, your own Claude Code permission mode decides.</p>
 $(commands "$(list_rules allow)")
 
 <h2>Files Claude can't read</h2>

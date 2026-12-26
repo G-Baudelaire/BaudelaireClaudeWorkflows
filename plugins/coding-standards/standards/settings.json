@@ -5,9 +5,6 @@
     "sessionUrl": false
   },
   "permissions": {
-    "defaultMode": "default",
-    "disableAutoMode": "disable",
-    "disableBypassPermissionsMode": "disable",
     "allow": [
       "Edit(/**)"
     ]
