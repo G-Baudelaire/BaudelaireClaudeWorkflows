@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import pytest
 
 HOOKS = Path(__file__).parents[1] / "hooks"
 SETUP = HOOKS.parent / "skills" / "setup"
+CACHE = Path.home() / ".cache" / "coding-standards-tests"
 EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
 CALL = "    a()\n"
 LONG = "def run():\n" + CALL * 11
@@ -191,7 +193,7 @@ def test_done_allows_failing_tests_until_code_changes(repo):
 
 
 @pytest.mark.parametrize(
-    "failures, blocked",
+    "failures, retried",
     [
         ([5, 5, 5], [True, True, False]),
         ([5, 4, 4, 4], [True, True, True, False]),
@@ -199,15 +201,19 @@ def test_done_allows_failing_tests_until_code_changes(repo):
         (range(20, 10, -1), [True] * 9 + [False]),
     ],
 )
-def test_done_pauses_without_progress(repo, tmp_path, failures, blocked):
-    count = tmp_path / "count"
-    repo.configure(f"echo $(cat {count}) failed; exit 1")
+def test_retries_until_progress_stops(repo, failures, retried):
+    results = [
+        repo.may_retry(failing, continuing=number > 0)
+        for number, failing in enumerate(failures)
+    ]
+    assert results == retried
+
+
+def test_done_pauses_without_progress(repo):
+    repo.configure("echo 5 failed; exit 1")
     repo.write("a.py", "a = 1\n")
-    results = []
-    for number, failing in enumerate(failures):
-        count.write_text(str(failing))
-        results.append(repo.finish(stop_hook_active=number > 0))
-    assert [result.returncode == 2 for result in results] == blocked
+    results = [repo.finish(stop_hook_active=active) for active in (False, True, True)]
+    assert [result.returncode for result in results] == [2, 2, 0]
     assert json.loads(results[-1].stdout)["continue"] is False
 
 
@@ -512,10 +518,12 @@ def rust(tmp_path, plugin_data):
 
 
 @pytest.fixture(scope="session")
-def plugin_data(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("plugin")
-    subprocess.run([HOOKS / "install-tools.sh", folder / "tools"], check=True)
-    return folder
+def plugin_data():
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with (CACHE / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run([HOOKS / "install-tools.sh", CACHE / "tools"], check=True)
+    return CACHE
 
 
 class SampleRepo:
@@ -544,6 +552,11 @@ class SampleRepo:
 
     def finish(self, **details):
         return self.send("check-done.sh", details)
+
+    def may_retry(self, failures, continuing):
+        arguments = [str(failures), str(continuing).lower()]
+        command = ["sh", HOOKS / "may-retry.sh", *arguments]
+        return subprocess.run(command, cwd=self.path, check=False).returncode == 0
 
     def start(self, event):
         return self.send("load-rules.sh", {"hook_event_name": event})
