@@ -34,7 +34,7 @@ These are suggestions. Ban a file only when the user says so, by adding `Read(/p
 
 Show the config below. If `coding-standards.sh` already exists, show only what is new, changed or gone, and keep lines the user added unless they agree to drop them. Say what you were unsure about. Put checks that were left out because they failed on the base branch back in, so they are tried again. Ask for one approval that covers everything below, and say that it also:
 
-- installs the user's linters and scanners, about 200 MB, in this plugin's own folder, never in the project's dependencies
+- installs the user's linters and scanners, about 230 MB, in this plugin's own folder, never in the project's dependencies
 - makes you ask before running any command not on the user's allowed list, which starts with the team's checks, and turns off auto mode in this repo
 - turns off the co-author line in commits and pull requests
 - runs each command in the config once

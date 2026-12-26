@@ -28,6 +28,12 @@ check_rust() {
   done
 }
 
+check_python_types() {
+  case ${checks:-} in *basedpyright*) return ;; esac
+  files=$(printf '%s\n' "$changed" | grep -E '\.pyi?$') || return
+  "$hooks/new-type-problems.sh" "$commit" $files
+}
+
 find_new_suppressions() {
   for file in $(printf '%s\n' "$changed" | grep -E '\.(pyi?|rs|[cm]?tsx?)$'); do
     git show "$commit:$file" 2>/dev/null | list_suppressions > "$work/old"
@@ -46,6 +52,7 @@ IFS='
 set -f
 "$hooks/new-problems.sh" "$base" $changed >> "$work/failed" 2>> "$work/skipped"
 check_rust >> "$work/failed" 2>> "$work/skipped"
+check_python_types >> "$work/failed" 2>> "$work/skipped"
 "$hooks/new-security-problems.sh" "$commit" $changed > "$work/security" 2>> "$work/skipped"
 suppressed=$(find_new_suppressions)
 cat "$work/failed" "$work/security" | wc -l > "$work/counts"

@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import pytest
 
 HOOKS = Path(__file__).parents[1] / "hooks"
 SETUP = HOOKS.parent / "skills" / "setup"
+CACHE = Path.home() / ".cache" / "coding-standards-tests"
 EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
 CALL = "    a()\n"
 LONG = "def run():\n" + CALL * 11
@@ -24,6 +26,7 @@ NESTED_RUST = (
     "pub fn deep(b: bool) {\n    if b {\n        for _ in 0..2 {\n"
     "            if b {\n                call();\n            }\n        }\n    }\n}\n"
 )
+UNTYPED = "import json\n\n{name} = json.loads('1')\n"
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 
 
@@ -190,7 +193,7 @@ def test_done_allows_failing_tests_until_code_changes(repo):
 
 
 @pytest.mark.parametrize(
-    "failures, blocked",
+    "failures, retried",
     [
         ([5, 5, 5], [True, True, False]),
         ([5, 4, 4, 4], [True, True, True, False]),
@@ -198,15 +201,19 @@ def test_done_allows_failing_tests_until_code_changes(repo):
         (range(20, 10, -1), [True] * 9 + [False]),
     ],
 )
-def test_done_pauses_without_progress(repo, tmp_path, failures, blocked):
-    count = tmp_path / "count"
-    repo.configure(f"echo $(cat {count}) failed; exit 1")
+def test_retries_until_progress_stops(repo, failures, retried):
+    results = [
+        repo.may_retry(failing, continuing=number > 0)
+        for number, failing in enumerate(failures)
+    ]
+    assert results == retried
+
+
+def test_done_pauses_without_progress(repo):
+    repo.configure("echo 5 failed; exit 1")
     repo.write("a.py", "a = 1\n")
-    results = []
-    for number, failing in enumerate(failures):
-        count.write_text(str(failing))
-        results.append(repo.finish(stop_hook_active=number > 0))
-    assert [result.returncode == 2 for result in results] == blocked
+    results = [repo.finish(stop_hook_active=active) for active in (False, True, True)]
+    assert [result.returncode for result in results] == [2, 2, 0]
     assert json.loads(results[-1].stdout)["continue"] is False
 
 
@@ -255,6 +262,51 @@ def test_done_reports_missing_security_tools_without_blocking(repo, tmp_path):
     message = json.loads(result.stdout)["systemMessage"]
     assert "gitleaks could not run" in message
     assert "osv-scanner could not run" in message
+
+
+def test_done_reports_only_new_type_problems(repo):
+    repo.write("untyped.py", UNTYPED.format(name="old") + "fresh = json.loads('2')\n")
+    errors = repo.finish().stderr
+    assert 'untyped.py:4: Type of "fresh" is Any (reportAny)' in errors
+    assert '"old"' not in errors
+
+
+def test_done_points_at_the_new_line_among_identical_type_problems(repo):
+    old = UNTYPED.format(name="old")
+    repo.write("untyped.py", old.replace("old =", "old = json.loads('2')\nold ="))
+    errors = repo.finish().stderr
+    assert 'untyped.py:3: Type of "old" is Any (reportAny)' in errors
+    assert "untyped.py:4" not in errors
+
+
+def test_done_finds_the_projects_own_modules(repo):
+    repo.write("sizes/a file.py", "size: int = 1\n")
+    repo.write("sizes/__init__.py", "")
+    repo.write("src/shapes.py", "shape: int = 1\n")
+    repo.write("b.py", "from shapes import shape\nfrom sizes import __name__\n\nprint(shape)\n")
+    assert_silent(repo.finish())
+
+
+def test_done_leaves_types_to_the_team_when_it_runs_basedpyright(repo):
+    repo.configure("true basedpyright")
+    repo.write("a.py", UNTYPED.format(name="fresh"))
+    assert_silent(repo.finish())
+
+
+def test_done_skips_types_without_a_virtual_environment(repo):
+    (repo.path / ".venv").unlink()
+    repo.write("a.py", UNTYPED.format(name="fresh"))
+    result = repo.finish()
+    assert result.returncode == 0
+    message = json.loads(result.stdout)["systemMessage"]
+    assert "basedpyright needs a .venv" in message
+
+
+def test_done_reports_a_missing_type_checker_without_blocking(repo, tmp_path):
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    repo.write("a.py", "a = 1\n")
+    message = json.loads(repo.finish().stdout)["systemMessage"]
+    assert "basedpyright could not run" in message
 
 
 def test_push_runs_the_full_pipeline(repo):
@@ -447,7 +499,8 @@ def repo(tmp_path, plugin_data):
     repo.write("old.json", '{"a": {"b": 1}}\n')
     repo.write("old.env", OLD_TOKEN)
     repo.write("old/uv.lock", LOCK % "2.10")
-    repo.write(".gitignore", "ignored.py\n")
+    repo.write("untyped.py", UNTYPED.format(name="old"))
+    repo.link_packages(plugin_data / "tools" / "python")
     repo.start_branch()
     repo.config.write_text("base=main\n")
     return repo
@@ -465,10 +518,12 @@ def rust(tmp_path, plugin_data):
 
 
 @pytest.fixture(scope="session")
-def plugin_data(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("plugin")
-    subprocess.run([HOOKS / "install-tools.sh", folder / "tools"], check=True)
-    return folder
+def plugin_data():
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with (CACHE / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run([HOOKS / "install-tools.sh", CACHE / "tools"], check=True)
+    return CACHE
 
 
 class SampleRepo:
@@ -497,6 +552,11 @@ class SampleRepo:
 
     def finish(self, **details):
         return self.send("check-done.sh", details)
+
+    def may_retry(self, failures, continuing):
+        arguments = [str(failures), str(continuing).lower()]
+        command = ["sh", HOOKS / "may-retry.sh", *arguments]
+        return subprocess.run(command, cwd=self.path, check=False).returncode == 0
 
     def start(self, event):
         return self.send("load-rules.sh", {"hook_event_name": event})
@@ -536,6 +596,10 @@ class SampleRepo:
         path = self.path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
+
+    def link_packages(self, folder):
+        self.write(".gitignore", "ignored.py\n.venv\n")
+        (self.path / ".venv").symlink_to(folder)
 
     def start_branch(self):
         self.git("init", "-q", "-b", "main")
