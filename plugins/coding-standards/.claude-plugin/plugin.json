@@ -1,8 +1,0 @@
-{
-  "name": "coding-standards",
-  "version": "0.4.0",
-  "description": "Checks the code Claude writes against personal coding standards and the team's own pipelines, plus a grilling interview for sharpening plans.",
-  "author": { "name": "Germain McCaulay-Jones" },
-  "license": "MIT",
-  "keywords": ["linting", "standards", "hooks", "planning"]
-}

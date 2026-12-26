@@ -1,0 +1,16 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Edit(/**)",
+      "Skill(workflow:code-review)"
+    ],
+    "ask": [
+      "Edit(/.claude.local/checks.sh)"
+    ]
+  }
+}

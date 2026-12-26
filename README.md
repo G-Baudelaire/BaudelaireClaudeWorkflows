@@ -8,7 +8,7 @@ My Claude Code plugins and workflow files, kept in one place so I can reinstall 
 | --- | --- |
 | `plugins/programming-coach` | `/programming-coach:coach` turns on coaching mode (questions and hints, no written solutions) for LeetCode-style practice or any learning project. |
 | `plugins/flash-cards` | The `create-flash-cards` skill: builds and audits Anki decks as `.apkg` files, with Korean text-to-speech audio. Needs `uv` and `ffmpeg`. |
-| `plugins/coding-standards` | `/coding-standards:setup` makes Claude's code pass my own standards and the team's checks in Rust, Python, TypeScript and JSON. Also `/coding-standards:grilling`, an interview for sharpening plans. Needs `jq`, `curl`, `npm` and `uv`. |
+| `plugins/workflow` | Takes work from idea to shipped with [Matt Pocock's skills](https://github.com/mattpocock/skills), and makes Claude's code pass my own standards and the team's checks in Rust, Python, TypeScript and JSON. Needs `jq`, `curl`, `npm` and `uv`. |
 | `.claude-plugin/marketplace.json` | Makes this repo installable as a plugin marketplace. |
 
 ## Install the plugins
@@ -17,16 +17,27 @@ My Claude Code plugins and workflow files, kept in one place so I can reinstall 
 /plugin marketplace add G-Baudelaire/BaudelaireClaudeWorkflows
 /plugin install programming-coach@baudelaire-workflows
 /plugin install flash-cards@baudelaire-workflows
-/plugin install coding-standards@baudelaire-workflows
+/plugin install workflow@baudelaire-workflows
 ```
+
+`workflow` replaces `coding-standards` and Matt Pocock's own plugin, so uninstall both if you have them.
 
 ## Coaching mode
 
 Type `/programming-coach:coach` at the start of a practice or learning session. It stays on until you say "stop coaching".
 
-## Coding standards
+## Workflow
 
-In a repo you have just cloned, install its dependencies, check out the main branch and run `/coding-standards:setup`. Nothing runs in a repo until you do. Run it again when the team changes its pipelines.
+In a repo you have just cloned, install its dependencies, check out the main branch and run `/workflow:setup`. No checks run in a repo until you do. Run it again when the team changes its pipelines.
+
+1. `/workflow:grill-with-docs` sharpens the idea.
+2. `/workflow:to-spec` and `/workflow:to-tickets` write it down, if it needs more than one session.
+3. `/workflow:implement` builds one ticket, or `/workflow:implement-spec` builds them all. Both end with `/workflow:code-review`, which runs the finish checks first so everything is fixed in one go.
+4. `/workflow:pr` writes the pull request, and `/workflow:retro` suggests what to improve.
+
+`/workflow:ask-matt` helps you choose. Where the skills came from, and how to bring in Matt's updates, is in `plugins/workflow/skills/README.md`.
+
+### Checks
 
 | When | What must pass |
 | --- | --- |
@@ -38,10 +49,11 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 - Claude pauses after 3 attempts without progress.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
 - Setup allows file edits and the team's simple checks. My own Claude Code permission mode decides the rest.
-- Everything is private: settings live in `.git/coding-standards.sh` and `.claude/settings.local.json`, and `.git/coding-standards.html` explains them.
-- `CODING_STANDARDS=off claude` starts a session without the checks.
+- Everything is private. Checks, glossary, decision records and issue tracker settings live in `.claude.local`, which git ignores, and `.claude.local/workflow.html` explains them. Nothing backs that folder up, so copy it before re-cloning.
+- Claude asks before changing `.claude.local/checks.sh`, because the hooks run its commands.
+- `CODING_STANDARDS=off claude` starts a session without the checks and rules.
 
-The rules are in `plugins/coding-standards/standards`. To run the tests: `uv run --with pytest-xdist pytest -n auto plugins/coding-standards/tests`. They keep their tools in `~/.cache/coding-standards-tests`.
+The rules are in `plugins/workflow/standards`. To run the tests: `uv run --with pytest-xdist pytest -n auto plugins/workflow/tests`. They keep their tools in `~/.cache/coding-standards-tests`.
 
 ## How this repo is set up
 

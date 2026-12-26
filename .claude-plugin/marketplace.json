@@ -16,9 +16,9 @@
       "description": "Create and improve Anki flashcards as .apkg files, with Korean text-to-speech audio. Needs uv and ffmpeg."
     },
     {
-      "name": "coding-standards",
-      "source": "./plugins/coding-standards",
-      "description": "/coding-standards:setup makes Claude's code pass your own standards and the team's checks, without changing the team's repo. Also includes a grilling interview (by Matt Pocock) for sharpening plans."
+      "name": "workflow",
+      "source": "./plugins/workflow",
+      "description": "Takes work from idea to shipped with Matt Pocock's skills. /workflow:setup also makes Claude's code pass your own standards and the team's checks, without changing the team's repo."
     }
   ]
 }
