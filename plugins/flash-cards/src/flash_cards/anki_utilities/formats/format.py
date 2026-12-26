@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
-from ..deck_json import NoteJson
-from ..note_type import NoteType
+from ..decks.deck_json import NoteJson
+from ..notetypes.note_type import NoteType
 
 
 @dataclass(frozen=True, kw_only=True)

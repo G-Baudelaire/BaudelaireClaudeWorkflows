@@ -3,10 +3,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import final, override
 
-from ..build_apkg import escape
-from ..note_type import NoteType
+from ..notetypes.note_type import NoteType
 from .format import Format
-from .markup import blank, blanks
+from .markup import blank, blanks, escape
 
 
 @final

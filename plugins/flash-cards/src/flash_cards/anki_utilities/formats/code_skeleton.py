@@ -2,10 +2,9 @@ import itertools
 from dataclasses import dataclass
 from typing import final, override
 
-from ..build_apkg import code_block
-from ..note_type import NoteType
+from ..notetypes.note_type import NoteType
 from .format import Format
-from .markup import blanks
+from .markup import blanks, code_block
 
 
 @final

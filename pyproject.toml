@@ -24,5 +24,11 @@ pythonVersion = "3.12"
 typeCheckingMode = "recommended"
 failOnWarnings = true
 
+[[tool.basedpyright.executionEnvironments]]
+root = "plugins/flash-cards/tests"
+
+[[tool.basedpyright.executionEnvironments]]
+root = "plugins/flash-cards/src"
+
 [tool.pytest.ini_options]
 testpaths = ["plugins/flash-cards/tests"]

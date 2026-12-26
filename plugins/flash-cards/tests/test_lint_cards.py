@@ -17,7 +17,7 @@ def test_report_and_json_match_baseline(tmp_path: Path) -> None:
         [
             sys.executable,
             "-m",
-            "flash_cards.anki_utilities.lint_cards",
+            "flash_cards.anki_utilities.commands.lint_cards",
             DATA / "lint_deck.json",
             "--report",
             report,

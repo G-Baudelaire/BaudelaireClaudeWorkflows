@@ -3,7 +3,7 @@ r"""The note formats used across the user's decks, as classes that render a note
 A note type fixes the fields; a format is how a fact is laid out inside them. Pick the
 format from the kind of fact, fill in its fields, and `Deck.write` produces the deck
 JSON that `lint-cards` and `build-apkg` read. Each format is its own module here, and
-`examples.py`, beside this package, has one note in each.
+`examples.py` in this package has one note in each.
 
 | The fact is…                                                | Format            |
 | ----------------------------------------------------------- | ----------------- |
@@ -16,6 +16,7 @@ JSON that `lint-cards` and `build-apkg` read. Each format is its own module here
 | Why a short mathematical claim holds                        | ShortProof        |
 | A command, shortcut or symbol and what it means, both ways  | TermMeaning       |
 | A particle, suffix or grammar pattern                       | GrammarPoint      |
+| A Korean word or phrase and its translation, both ways      | KoreanVocab       |
 | A command's arguments and flags, or a set of operators      | OptionTable       |
 | An algorithm or syntax template                             | CodeSkeleton      |
 | A set of properties, conditions or costs                    | PropertyList      |
@@ -34,6 +35,7 @@ from .deck import Deck
 from .formal_definition import FormalDefinition
 from .format import Format
 from .grammar_point import GrammarPoint
+from .korean_vocab import KoreanVocab
 from .option_table import OptionTable
 from .predict_output import PredictOutput
 from .property_list import PropertyList
@@ -51,6 +53,7 @@ __all__ = [
     "FormalDefinition",
     "Format",
     "GrammarPoint",
+    "KoreanVocab",
     "OptionTable",
     "PredictOutput",
     "PropertyList",

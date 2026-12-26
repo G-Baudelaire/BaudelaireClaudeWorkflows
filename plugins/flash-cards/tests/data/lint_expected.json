@@ -1,7 +1,8 @@
 {
   "total_notes": 23,
-  "flagged_notes": 15,
+  "flagged_notes": 17,
   "counts": {
+    "duplicate_front (rule 1)": 2,
     "empty_front (rule 5)": 1,
     "untagged (rule 8)": 2,
     "multi_question (rule 1)": 1,
@@ -20,10 +21,20 @@
     "lost_indentation (rule -)": 1,
     "markdown_markup (rule -)": 1,
     "malformed_html (rule -)": 1,
-    "empty_table_cell (rule -)": 1,
-    "duplicate_front (rule 1)": 1
+    "empty_table_cell (rule -)": 1
   },
   "notes": [
+    {
+      "index": 0,
+      "front": "사과",
+      "flags": [
+        {
+          "rule": "1",
+          "code": "duplicate_front",
+          "detail": "also at note(s) [11]"
+        }
+      ]
+    },
     {
       "index": 1,
       "front": "",
@@ -176,6 +187,17 @@
           "rule": "1",
           "code": "stapled_front",
           "detail": "front bundles numbered sub-questions"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "front": "사과",
+      "flags": [
+        {
+          "rule": "1",
+          "code": "duplicate_front",
+          "detail": "also at note(s) [0]"
         }
       ]
     },
