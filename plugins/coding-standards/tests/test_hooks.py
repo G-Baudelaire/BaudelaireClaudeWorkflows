@@ -24,6 +24,7 @@ NESTED_RUST = (
     "pub fn deep(b: bool) {\n    if b {\n        for _ in 0..2 {\n"
     "            if b {\n                call();\n            }\n        }\n    }\n}\n"
 )
+UNTYPED = "import json\n\n{name} = json.loads('1')\n"
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 
 
@@ -257,6 +258,51 @@ def test_done_reports_missing_security_tools_without_blocking(repo, tmp_path):
     assert "osv-scanner could not run" in message
 
 
+def test_done_reports_only_new_type_problems(repo):
+    repo.write("untyped.py", UNTYPED.format(name="old") + "fresh = json.loads('2')\n")
+    errors = repo.finish().stderr
+    assert 'untyped.py:4: Type of "fresh" is Any (reportAny)' in errors
+    assert '"old"' not in errors
+
+
+def test_done_points_at_the_new_line_among_identical_type_problems(repo):
+    old = UNTYPED.format(name="old")
+    repo.write("untyped.py", old.replace("old =", "old = json.loads('2')\nold ="))
+    errors = repo.finish().stderr
+    assert 'untyped.py:3: Type of "old" is Any (reportAny)' in errors
+    assert "untyped.py:4" not in errors
+
+
+def test_done_finds_the_projects_own_modules(repo):
+    repo.write("sizes/a file.py", "size: int = 1\n")
+    repo.write("sizes/__init__.py", "")
+    repo.write("src/shapes.py", "shape: int = 1\n")
+    repo.write("b.py", "from shapes import shape\nfrom sizes import __name__\n\nprint(shape)\n")
+    assert_silent(repo.finish())
+
+
+def test_done_leaves_types_to_the_team_when_it_runs_basedpyright(repo):
+    repo.configure("true basedpyright")
+    repo.write("a.py", UNTYPED.format(name="fresh"))
+    assert_silent(repo.finish())
+
+
+def test_done_skips_types_without_a_virtual_environment(repo):
+    (repo.path / ".venv").unlink()
+    repo.write("a.py", UNTYPED.format(name="fresh"))
+    result = repo.finish()
+    assert result.returncode == 0
+    message = json.loads(result.stdout)["systemMessage"]
+    assert "basedpyright needs a .venv" in message
+
+
+def test_done_reports_a_missing_type_checker_without_blocking(repo, tmp_path):
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    repo.write("a.py", "a = 1\n")
+    message = json.loads(repo.finish().stdout)["systemMessage"]
+    assert "basedpyright could not run" in message
+
+
 def test_push_runs_the_full_pipeline(repo):
     repo.configure("echo quick; exit 1", push_checks="echo full; exit 1")
     result = repo.push("git push -u origin feature")
@@ -447,7 +493,8 @@ def repo(tmp_path, plugin_data):
     repo.write("old.json", '{"a": {"b": 1}}\n')
     repo.write("old.env", OLD_TOKEN)
     repo.write("old/uv.lock", LOCK % "2.10")
-    repo.write(".gitignore", "ignored.py\n")
+    repo.write("untyped.py", UNTYPED.format(name="old"))
+    repo.link_packages(plugin_data / "tools" / "python")
     repo.start_branch()
     repo.config.write_text("base=main\n")
     return repo
@@ -536,6 +583,10 @@ class SampleRepo:
         path = self.path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
+
+    def link_packages(self, folder):
+        self.write(".gitignore", "ignored.py\n.venv\n")
+        (self.path / ".venv").symlink_to(folder)
 
     def start_branch(self):
         self.git("init", "-q", "-b", "main")

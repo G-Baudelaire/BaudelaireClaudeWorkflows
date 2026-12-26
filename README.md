@@ -31,10 +31,11 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 | When | What must pass |
 | --- | --- |
 | Claude edits a file | My linters: functions up to 10 lines, no deep nesting, no comments, one JSON key per line |
-| Claude finishes | The same for every changed file, no new secrets or vulnerable dependencies, and the team's quick checks |
+| Claude finishes | The same for every changed file, no new type problems in Python (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks |
 | Claude pushes | All of the above, no secrets in unpushed commits, and the team's full pipeline |
 
 - Problems already on the main branch are ignored by my linters.
+- Python types are checked with basedpyright, which needs the project's packages in `.venv`. It is left to the team if their quick checks already run it.
 - Claude pauses after 3 attempts without progress, and asks before running any command I haven't allowed.
 - Everything is private: settings live in `.git/coding-standards.sh` and `.claude/settings.local.json`, and `.git/coding-standards.html` explains them.
 - `CODING_STANDARDS=off claude` starts a session without the checks.

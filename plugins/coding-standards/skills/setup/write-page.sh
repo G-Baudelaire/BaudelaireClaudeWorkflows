@@ -46,7 +46,7 @@ Claude asks you before ignoring a linter rule or changing linter settings.</p>
 <h2>2. When Claude finishes</h2>
 <p>Claude can't finish while these fail. It pauses for you after 3 attempts without progress, or 10 in total.</p>
 <h3>Your checks</h3>
-<ul><li>The linters again, on every changed file, plus Clippy for Rust</li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
+<ul><li>The linters again, on every changed file, plus Clippy for Rust</li><li>New type problems in Python, including <code>Any</code>, unless the team's quick checks run basedpyright. Needs the project's packages in <code>.venv</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
 <h3>The team's quick checks</h3>
 $(commands "${checks:-}")
 

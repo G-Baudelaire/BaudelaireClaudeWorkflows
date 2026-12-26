@@ -1,0 +1,6 @@
+{
+  "typeCheckingMode": "recommended",
+  "enableTypeIgnoreComments": true,
+  "reportUnnecessaryTypeIgnoreComment": false,
+  "reportUnusedImport": false
+}
