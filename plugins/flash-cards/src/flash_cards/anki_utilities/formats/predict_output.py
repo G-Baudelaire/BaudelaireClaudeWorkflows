@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 from typing import final, override
 
-from ..build_apkg import code_block, escape
-from ..note_type import NoteType
+from ..notetypes.note_type import NoteType
 from .format import Format
+from .markup import code_block, escape
 
 
 @final

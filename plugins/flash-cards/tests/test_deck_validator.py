@@ -1,8 +1,8 @@
 import pytest
-from flash_cards.anki_utilities.deck import Deck
-from flash_cards.anki_utilities.deck_stats import DeckStatsAggregator
-from flash_cards.anki_utilities.deck_validator import DeckValidator
-from flash_cards.anki_utilities.protocols import Note
+from flash_cards.anki_utilities.decks.deck import Deck
+from flash_cards.anki_utilities.decks.deck_stats import DeckStatsAggregator
+from flash_cards.anki_utilities.decks.deck_validator import DeckValidator
+from flash_cards.anki_utilities.decks.note import Note
 
 HEADER = ["#html:true"]
 

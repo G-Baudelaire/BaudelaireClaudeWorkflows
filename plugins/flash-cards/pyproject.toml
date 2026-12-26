@@ -1,6 +1,6 @@
 [project]
 name = "flash-cards"
-version = "0.1.0" # keep in step with .claude-plugin/plugin.json
+version = "0.2.0" # keep in step with .claude-plugin/plugin.json
 description = "Create and improve Anki flashcards as .apkg files, with Korean text-to-speech audio."
 requires-python = ">=3.12"
 dependencies = [
@@ -9,9 +9,11 @@ dependencies = [
 ]
 
 [project.scripts]
-anki-io = "flash_cards.anki_utilities.anki_io:main"
-build-apkg = "flash_cards.anki_utilities.build_apkg:main"
-lint-cards = "flash_cards.anki_utilities.lint_cards:main"
+anki-io = "flash_cards.anki_utilities.commands.anki_io:main"
+build-apkg = "flash_cards.anki_utilities.commands.build_apkg:main"
+compare-notes = "flash_cards.anki_utilities.commands.compare_notes:main"
+dry-run-apkg = "flash_cards.anki_utilities.commands.dry_run:main"
+lint-cards = "flash_cards.anki_utilities.commands.lint_cards:main"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14"]

@@ -1,7 +1,7 @@
 # Flashcard lint report
 
 - notes: **23**
-- notes with no mechanical flags: **8** (34%)
+- notes with no mechanical flags: **6** (26%)
 - distinct issue types: **20**
 
 Flags indicate shape, not correctness. Read each flagged card before changing it.
@@ -11,6 +11,7 @@ Flags indicate shape, not correctness. Read each flagged card before changing it
 | Rule | Issue | Cards |
 |---|---|---|
 | 2 | `broken_cloze` | 3 |
+| 1 | `duplicate_front` | 2 |
 | 8 | `untagged` | 2 |
 | 1 | `conjunction_front` | 2 |
 | 5 | `vague_back` | 2 |
@@ -29,13 +30,17 @@ Flags indicate shape, not correctness. Read each flagged card before changing it
 | - | `markdown_markup` | 1 |
 | - | `malformed_html` | 1 |
 | - | `empty_table_cell` | 1 |
-| 1 | `duplicate_front` | 1 |
 
 ### `broken_cloze` (rule 2) — 3 card(s)
 
 - **#8** {{c1::물 means water — _unbalanced cloze braces_
 - **#9** {{ broken }} {{c — _unbalanced cloze braces_
 - **#9** {{ broken }} {{c — _cloze braces without a c-number_
+
+### `duplicate_front` (rule 1) — 2 card(s)
+
+- **#0** 사과 — _also at note(s) [11]_
+- **#11** 사과 — _also at note(s) [0]_
 
 ### `untagged` (rule 8) — 2 card(s)
 
@@ -111,7 +116,3 @@ Flags indicate shape, not correctness. Read each flagged card before changing it
 ### `empty_table_cell` (rule -) — 1 card(s)
 
 - **#22** chmod operators: {{c1::+}} {{c2::add}} {{c3::set exactly}} — _a table cell has no text_
-
-### `duplicate_front` (rule 1) — 1 card(s)
-
-- **#0** 사과 — _also at note(s) [11]_

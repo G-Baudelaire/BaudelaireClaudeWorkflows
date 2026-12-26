@@ -1,12 +1,13 @@
 from pathlib import Path
 
 import pytest
-from flash_cards.anki_utilities.build_apkg import build, verify
-from flash_cards.anki_utilities.deck_json import load_deck_json
-from flash_cards.anki_utilities.examples import EXAMPLES
+from flash_cards.anki_utilities.decks.deck_json import load_deck_json
+from flash_cards.anki_utilities.decks.note import Note
 from flash_cards.anki_utilities.formats import Deck, Format
-from flash_cards.anki_utilities.lint_cards import DEFAULT_CHECKS, lint
-from flash_cards.anki_utilities.protocols import Note
+from flash_cards.anki_utilities.formats.examples import EXAMPLES
+from flash_cards.anki_utilities.linting.deck_linter import DEFAULT_CHECKS, lint
+from flash_cards.anki_utilities.packaging.package_builder import build
+from flash_cards.anki_utilities.packaging.package_verifier import verify
 
 
 def get_format_name(example: Format) -> str:
@@ -34,4 +35,5 @@ def test_examples_build_on_their_note_types(tmp_path: Path) -> None:
         "Basic (skill: front/back/extra)",
         "Basic reversed (skill)",
         "Cloze (skill)",
+        "Korean vocab (skill)",
     ]

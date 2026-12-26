@@ -2,7 +2,7 @@ import itertools
 from dataclasses import dataclass
 from typing import final, override
 
-from ..note_type import NoteType
+from ..notetypes.note_type import NoteType
 from .format import Format
 from .markup import blanks
 

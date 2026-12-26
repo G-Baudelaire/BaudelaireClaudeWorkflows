@@ -4,10 +4,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from flash_cards.anki_utilities.anki_io import main
-from flash_cards.anki_utilities.deck_reader import read_deck
-from flash_cards.anki_utilities.examples import EXAMPLES
+from flash_cards.anki_utilities.commands.anki_io import main
+from flash_cards.anki_utilities.decks.deck_reader import read_deck
 from flash_cards.anki_utilities.formats import Deck
+from flash_cards.anki_utilities.formats.examples import EXAMPLES
 
 HEADER = "#separator:tab\n#html:true\n#tags column:3\n"
 TEXT = HEADER + '사과\t"an ""apple""\nred"\tkorean::food noun\n물\twater\t\n'
@@ -51,6 +51,19 @@ def test_text_survives_a_round_trip_through_json(
     assert capsys.readouterr().out == (
         f"2 notes -> {json_path}\n2 notes -> {text_path}\n"
     )
+
+
+def test_identity_columns_survive_a_round_trip(run: Run, tmp_path: Path) -> None:
+    header = "#separator:tab\n#html:true\n#guid column:1\n#notetype column:2\n"
+    text = (
+        f'{header}#deck column:3\n#tags column:6\n"#g"\t"Basic"\t"D"\t"a"\t"b"\t"t"\n'
+    )
+    paths = [tmp_path / name for name in ("in.txt", "deck.json", "out.txt")]
+    _ = paths[0].write_text(text, encoding="utf-8")
+    run("to-json", paths[0], "-o", paths[1])
+    run("from-json", paths[1], "-o", paths[2])
+    assert paths[2].read_text(encoding="utf-8") == text
+    run("validate", paths[2])
 
 
 def test_prints_json_without_an_output_path(
