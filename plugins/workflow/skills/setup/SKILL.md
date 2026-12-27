@@ -100,6 +100,6 @@ Show the results, agree any changes to the config, and save them.
 
 ## 8. Write the page
 
-Run `sh "${CLAUDE_SKILL_DIR}/write-page.sh"`. It checks the config, writes a page explaining the workflow, and prints its path. Give the user that path, and list the suggested files that are not banned yet, asking which ones to ban. After changing the bans, run it again.
+Run `sh "${CLAUDE_SKILL_DIR}/write-page.sh"`. It checks the config, writes a page explaining the workflow, with a flowchart of how and when the checks run, and prints its path. Give the user that path, and list the suggested files that are not banned yet, asking which ones to ban. After changing the bans, run it again.
 
 Tell the user to start a new session, so that the private docs are loaded.
