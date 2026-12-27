@@ -2,21 +2,31 @@
 set -eu
 . "$(dirname "$0")/../../hooks/common.sh"
 standards=$(cd "$(dirname "$0")/../../standards" && pwd)
+flowchart=$(cd "$(dirname "$0")/flowchart" && pwd)
 
 main() {
   require_current_config || exit 1
   checkout=$(dirname "$private")
   repo=$(basename "$checkout" | escape)
+  chart=$(describe_chart)
   print_page > "$private/workflow.html"
   echo "$private/workflow.html"
 }
 
 escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
+describe_chart() {
+  jq --arg quick "${quick_checks:-}" --arg pipeline "${team_pipeline:-}" --arg install "${install_command:-}" '
+    def list_lines: split("\n") | map(select(test("\\S")));
+    . + {commands: ({quick_checks: $quick, team_pipeline: $pipeline, install_command: $install} | map_values(list_lines))}
+  ' "$flowchart/routes.json"
+}
+
 print_page() {
   print_head
   print_introduction
   print_steps
+  print_flowchart
   print_install
   print_checks
   print_permissions
@@ -45,6 +55,7 @@ print_styles() {
   h2 { margin-top: 2.5rem; border-top: 1px solid #8886; padding-top: 1rem; font-size: 1.2rem; }
   h3 { margin-bottom: 0; font-size: 1rem; }
   code { font-size: .9em; overflow-wrap: anywhere; }
+$(cat "$flowchart/chart.css")
 </style>
 HTML
 }
@@ -85,6 +96,16 @@ print_building_steps() {
 <li><code>/workflow:pr</code> writes the pull request</li>
 <li><code>/workflow:retro</code> suggests what to improve next time</li>
 HTML
+}
+
+print_flowchart() {
+  cat "$flowchart/chart.html"
+  echo '<script type="application/json" id="flowchart-data">'
+  printf '%s\n' "$chart" | sed 's/</\\u003c/g'
+  echo "</script>"
+  echo "<script>"
+  cat "$flowchart/chart.js"
+  echo "</script>"
 }
 
 print_install() {

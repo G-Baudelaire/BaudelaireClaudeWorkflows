@@ -73,7 +73,7 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 - Subagents that changed nothing, such as reviewers, finish without checks. The code is compared with how it was when the subagent started, so edits made by others in the same folder count too.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
 - Setup allows file edits, the team's simple checks and a simple install command. My own Claude Code permission mode decides the rest.
-- Everything is private. Checks, glossary, decision records and issue tracker settings live in `.claude.local`, which git ignores, and `.claude.local/workflow.html` explains them. Nothing backs that folder up, so copy it before re-cloning.
+- Everything is private. Checks, glossary, decision records and issue tracker settings live in `.claude.local`, which git ignores, and `.claude.local/workflow.html` explains them. That page has a clickable flowchart of how and when the checks run, with the repo's own commands. Nothing backs that folder up, so copy it before re-cloning.
 - Claude asks before changing `.claude.local/checks.sh`, because the hooks run its commands.
 - `CODING_STANDARDS=off claude` starts a session without the checks and rules.
 

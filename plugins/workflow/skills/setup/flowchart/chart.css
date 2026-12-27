@@ -1,0 +1,59 @@
+  #flowchart {
+    --line: #6b7280; --edge: #8b929e; --start: #4b5563; --check: #1d4ed8; --question: #6d28d9;
+    --good: #15803d; --bad: #b91c1c; --ask: #92400e;
+    margin-inline: calc(50% - min(36rem, 50vw - 1rem));
+  }
+  @media (prefers-color-scheme: dark) {
+    #flowchart {
+      --line: #9ca3af; --edge: #7d8592; --start: #d1d5db; --check: #93c5fd; --question: #c4b5fd;
+      --good: #86efac; --bad: #fca5a5; --ask: #fcd34d;
+    }
+  }
+  #flowchart button { font: inherit; color: CanvasText; background: Canvas; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
+  #flowchart button:hover { border-color: CanvasText; }
+  #flowchart button:focus-visible { outline: 3px solid var(--check); outline-offset: 2px; }
+  #flowchart button[aria-disabled=true] { opacity: .5; cursor: default; }
+  .routes { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .routes button { padding: .35rem .8rem; }
+  #flowchart .routes button[aria-pressed=true] { color: Canvas; background: CanvasText; }
+  .workspace { display: grid; gap: 1.5rem; }
+  .chart { position: relative; display: grid; grid-template-columns: 7fr 6fr; gap: 44px 48px; padding: 6px 18px; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .arrow { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow .head { fill: var(--line); }
+  .arrow.chosen { stroke: CanvasText; stroke-width: 3; }
+  .arrow.chosen .head { fill: CanvasText; }
+  .label { position: absolute; font-size: .75rem; line-height: 1.1; white-space: nowrap; background: Canvas; padding: 1px 3px; pointer-events: none; }
+  .label.chosen { font-weight: 700; }
+  .step { position: relative; min-width: 0; padding: .4rem .6rem; text-align: left; line-height: 1.3; overflow-wrap: anywhere; scroll-margin: 4rem 0; }
+  #flowchart .step, #flowchart .step:hover { border-left: 5px solid var(--kind); }
+  #flowchart .step[aria-current] { outline: 3px solid var(--kind); outline-offset: 1px; font-weight: 600; }
+  #flowchart .step[aria-current]:focus-visible { outline-width: 5px; }
+  .kind { display: block; font-size: .75rem; font-weight: 600; color: var(--kind); }
+  .kind-start, .kind-work { --kind: var(--start); }
+  .kind-check { --kind: var(--check); }
+  .kind-question { --kind: var(--question); }
+  .kind-good { --kind: var(--good); }
+  .kind-fix, .kind-stop { --kind: var(--bad); }
+  .kind-ask { --kind: var(--ask); }
+  .panel { box-sizing: border-box; background: Canvas; border: 1px solid var(--edge); border-radius: 8px; padding: 0 1rem 1rem; overflow: auto; position: sticky; z-index: 1; }
+  .moves { position: sticky; top: 0; display: flex; gap: .5rem; padding: .75rem 0 .5rem; background: Canvas; }
+  .moves button { flex: 1; padding: .35rem; }
+  .details h3 { margin: 0 0 .5rem; font-size: 1.1rem; }
+  .details h4 { margin: .75rem 0 .15rem; font-size: .85rem; }
+  .details p { margin: 0; }
+  .details ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+  .details code { white-space: pre-wrap; }
+  .details button { display: block; width: 100%; margin-top: .35rem; padding: .35rem .6rem; text-align: left; }
+  @media (min-width: 56rem) {
+    .workspace { grid-template-columns: 1fr 22rem; align-items: start; }
+    .panel { top: 1rem; max-height: calc(100vh - 2rem); }
+  }
+  @media (max-width: 55.99rem) {
+    .panel { bottom: .5rem; max-height: 45vh; }
+    .step { scroll-margin-bottom: 50vh; }
+  }
+  @media (max-width: 40rem) {
+    .label { font-size: .65rem; }
+    .step { font-size: .85rem; padding: .35rem .4rem; }
+  }
