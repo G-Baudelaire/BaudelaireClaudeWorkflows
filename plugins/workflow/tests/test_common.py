@@ -5,7 +5,14 @@ import pytest
 
 from plugins.workflow.tests.temporary_repo import HOOKS, SETUP, TemporaryRepo
 
-SHARED = ["changes", "common", "problems", "saved-result", "team-checks"]
+SHARED = [
+    "agent-state",
+    "changes",
+    "common",
+    "problems",
+    "saved-result",
+    "team-checks",
+]
 
 
 @pytest.mark.parametrize("name", SHARED)

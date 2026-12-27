@@ -36,6 +36,11 @@ def test_says_that_types_are_always_checked(repo: TemporaryRepo) -> None:
     assert "even when the team checks types too" in text
 
 
+def test_says_that_subagents_are_checked(repo: TemporaryRepo) -> None:
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    assert "A subagent that changed code must pass the same checks" in text
+
+
 def test_writes_no_page_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
     repo.configure_old_name()
     result = repo.write_page()

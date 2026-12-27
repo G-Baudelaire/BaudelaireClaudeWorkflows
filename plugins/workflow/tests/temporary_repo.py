@@ -42,6 +42,16 @@ class TemporaryRepo:
     def finish(self, **details: object) -> CompletedProcess[str]:
         return self.send("check-done.sh", details)
 
+    def start_subagent(self, agent: str = "a") -> None:
+        event = {"hook_event_name": "SubagentStart", "agent_id": agent}
+        assert self.send("save-start.sh", event).returncode == 0
+
+    def finish_subagent(
+        self, agent: str = "a", continuing: bool = False
+    ) -> CompletedProcess[str]:
+        event = {"hook_event_name": "SubagentStop", "agent_id": agent}
+        return self.finish(**event, stop_hook_active=continuing)
+
     def fail_twice(self) -> None:
         self.remove_tools()
         self.configure("echo bad style; exit 1")
