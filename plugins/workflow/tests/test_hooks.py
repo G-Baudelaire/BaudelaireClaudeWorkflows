@@ -97,6 +97,16 @@ def test_done_reports_missing_linters_without_blocking(repo, tmp_path):
     assert "ruff could not run" in json.loads(result.stdout)["systemMessage"]
 
 
+def test_done_saves_nothing_without_a_temporary_folder(repo, tmp_path):
+    (tmp_path / "mktemp").write_text("#!/bin/sh\nexit 1\n")
+    (tmp_path / "mktemp").chmod(0o755)
+    repo.env["PATH"] = f"{tmp_path}:{repo.env['PATH']}"
+    repo.configure("exit 1")
+    repo.write("a.md", "a\n")
+    assert repo.finish().returncode == 1
+    assert not (repo.path / ".git" / "coding-standards-passed").exists()
+
+
 def test_done_reports_a_missing_base_branch_without_blocking(repo):
     repo.config.write_text("base=trunk\n")
     repo.write("a.py", "a = 1\n")
@@ -157,6 +167,18 @@ def test_does_nothing_outside_a_repo(repo, tmp_path):
     assert_silent(repo.finish())
     assert_silent(repo.review())
     assert_silent(repo.start("SessionStart"))
+
+
+@pytest.mark.parametrize("name", ["common.sh", "changes.sh"])
+def test_loading_a_shared_file_has_no_effect(repo, name):
+    repo.config.write_text("echo ran the config\n")
+    folder = repo.path.resolve() / "old"
+    script = '. "$0"; cat; pwd -P; echo "${changed-no changes}"'
+    environment = {**repo.env, "CODING_STANDARDS": "off"}
+    options = {"cwd": folder, "env": environment, "text": True}
+    command = ["sh", "-c", script, HOOKS / name]
+    output = subprocess.check_output(command, input='{"cwd": "/"}\n', **options)
+    assert output == f'{{"cwd": "/"}}\n{folder}\nno changes\n'
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "SubagentStart"])
