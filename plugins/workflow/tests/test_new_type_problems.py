@@ -55,3 +55,14 @@ def test_reports_a_missing_type_checker_without_blocking(repo: TemporaryRepo) ->
     repo.remove_tools()
     repo.write("a.py", "a = 1\n")
     assert "basedpyright could not run" in repo.check_types("a.py").stderr
+
+
+def test_reports_a_crashing_type_checker_without_blocking(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
+    checker = "missing/tools/node_modules/.bin/basedpyright"
+    repo.write(checker, "#!/bin/sh\nexit 1\n")
+    (repo.path / checker).chmod(0o755)
+    repo.write("a.py", "a = 1\n")
+    result = repo.check_types("a.py")
+    assert result.stdout == ""
+    assert "basedpyright could not run" in result.stderr

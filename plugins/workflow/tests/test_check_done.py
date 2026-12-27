@@ -3,7 +3,15 @@ from pathlib import Path
 from typing import cast
 
 from plugins.workflow.tests.results import assert_silent, read_notice
-from plugins.workflow.tests.samples import LONG, LONG_TS, NEW_TOKEN
+from plugins.workflow.tests.samples import (
+    CALL,
+    LONG,
+    LONG_TS,
+    NEW_TOKEN,
+    OLD,
+    OLD_TOKEN,
+    UNTYPED,
+)
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
@@ -56,7 +64,7 @@ def test_checks_files_changed_outside_the_edit_tool(repo: TemporaryRepo) -> None
 
 
 def test_lists_my_problems_before_the_teams(repo: TemporaryRepo) -> None:
-    repo.configure("true basedpyright", "echo bad style; exit 1")
+    repo.configure("echo bad style; exit 1")
     repo.write("a.py", 'size: int = "big"\n')
     repo.write("a.ts", 'export const size: number = "big";\n')
     repo.write("a.yaml", NEW_TOKEN)
@@ -68,13 +76,30 @@ def test_lists_my_problems_before_the_teams(repo: TemporaryRepo) -> None:
     assert "a." not in team
 
 
-def test_checks_rust_in_the_workspace_of_a_changed_file(repo: TemporaryRepo) -> None:
-    manifest = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
-    repo.write("app/Cargo.toml", manifest)
-    repo.write("app/src/lib.rs", "pub fn broken() -> u8 {}\n")
-    result = repo.finish()
-    assert result.returncode == 0
-    assert "cargo clippy could not run in app" in read_notice(result)
+def test_exempts_old_problems_in_changed_files(repo: TemporaryRepo) -> None:
+    wrong = 'export const size: number = "big";\n'
+    repo.add_to_main("old.ts", wrong)
+    repo.write("old.ts", wrong + "console.log(size);\n")
+    repo.write("old.py", OLD + CALL)
+    repo.write("untyped.py", UNTYPED.format(name="old") + "print(1)\n")
+    repo.write("old.env", OLD_TOKEN + "\nb=1\n")
+    assert_silent(repo.finish())
+
+
+def test_checks_types_even_when_the_team_runs_basedpyright(repo: TemporaryRepo) -> None:
+    repo.configure("true basedpyright")
+    repo.write("a.py", UNTYPED.format(name="fresh"))
+    assert 'a.py:3: Type of "fresh" is Any (reportAny)' in repo.finish().stderr
+
+
+def test_runs_the_team_checks_once_failing_tests_are_committed(
+    repo: TemporaryRepo,
+) -> None:
+    repo.configure("echo red; exit 1")
+    repo.write("tests/a.md", "a\n")
+    assert_silent(repo.finish())
+    repo.commit()
+    assert "red" in repo.finish().stderr
 
 
 def test_runs_again_only_after_a_change(repo: TemporaryRepo, tmp_path: Path) -> None:

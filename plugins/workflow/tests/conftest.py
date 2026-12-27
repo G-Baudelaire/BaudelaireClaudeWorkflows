@@ -17,6 +17,12 @@ def repo(tmp_path: Path, prepared_repo: Path, plugin_data: Path) -> TemporaryRep
     return TemporaryRepo(path, plugin_data)
 
 
+@pytest.fixture
+def small_repo(repo: TemporaryRepo) -> TemporaryRepo:
+    (repo.path / "old.py").unlink()
+    return repo
+
+
 @pytest.fixture(scope="session")
 def prepared_repo(tmp_path_factory: pytest.TempPathFactory, plugin_data: Path) -> Path:
     repo = TemporaryRepo(tmp_path_factory.mktemp("prepared") / "repo", plugin_data)

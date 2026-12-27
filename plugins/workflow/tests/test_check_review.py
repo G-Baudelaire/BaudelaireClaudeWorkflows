@@ -18,11 +18,7 @@ def test_reports_everything_at_once(repo: TemporaryRepo) -> None:
 
 
 def test_leaves_the_count_of_attempts_alone(repo: TemporaryRepo) -> None:
-    repo.remove_tools()
-    repo.configure("echo bad style; exit 1")
-    repo.write("a.md", "a\n")
-    for continuing in (False, True):
-        assert repo.finish(stop_hook_active=continuing).returncode == 2
+    repo.fail_twice()
     assert "bad style" in repo.review().stdout
     assert repo.finish(stop_hook_active=True).returncode == 0
 
@@ -42,19 +38,21 @@ def test_reports_skipped_checks(repo: TemporaryRepo) -> None:
     assert "no-such-tool could not run" in repo.review().stdout
 
 
-def test_lists_existing_functions_similar_to_a_new_one(repo: TemporaryRepo) -> None:
-    repo.add_to_main("deck.py", ADD + "\n\n" + READ_DECK)
-    repo.write("notes.py", LOAD_DECK)
-    pairs = list_pairs(repo.review())
+def test_lists_existing_functions_similar_to_a_new_one(
+    small_repo: TemporaryRepo,
+) -> None:
+    small_repo.add_to_main("deck.py", ADD + "\n\n" + READ_DECK)
+    small_repo.write("notes.py", LOAD_DECK)
+    pairs = list_pairs(small_repo.review())
     assert pairs == ["notes.py:1 load_deck ~ deck.py:5 read_deck"]
 
 
-def test_compares_functions_since_a_given_commit(repo: TemporaryRepo) -> None:
-    start = repo.find_commit("HEAD")
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.add_to_main("load.py", LOAD_DECK)
-    assert list_pairs(repo.review()) == []
-    pairs = list_pairs(repo.review(start))
+def test_compares_functions_since_a_given_commit(small_repo: TemporaryRepo) -> None:
+    start = small_repo.find_commit("HEAD")
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.add_to_main("load.py", LOAD_DECK)
+    assert list_pairs(small_repo.review()) == []
+    pairs = list_pairs(small_repo.review(start))
     assert pairs == ["deck.py:1 read_deck ~ load.py:1 load_deck"]
 
 

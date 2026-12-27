@@ -6,7 +6,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from typing import TypedDict, cast
 
-GIT = subprocess.check_output(["git", "--exec-path"], text=True).strip()
+GIT_FOLDER = subprocess.check_output(["git", "--exec-path"], text=True).strip()
 HOOKS = Path(__file__).parents[1] / "hooks"
 SETUP = HOOKS.parent / "skills" / "setup"
 
@@ -23,13 +23,7 @@ class TemporaryRepo:
         self.config: Path = path / ".claude.local" / "checks.sh"
         self.vectors: Path = path / ".claude.local" / "functions.db"
         self.settings: Path = path / ".claude" / "settings.local.json"
-        data = {
-            "CLAUDE_PLUGIN_DATA": str(plugin_data),
-            "CODING_STANDARDS": "on",
-            "NODE_COMPILE_CACHE": str(plugin_data / "node"),
-            "PATH": f"{GIT}:{os.environ['PATH']}",
-        }
-        self.env: dict[str, str] = {**os.environ, **data}
+        self.env: dict[str, str] = create_environment(plugin_data)
 
     def configure(self, *checks: str, push_checks: str = "") -> None:
         lines = "\n".join(checks)
@@ -41,6 +35,13 @@ class TemporaryRepo:
 
     def finish(self, **details: object) -> CompletedProcess[str]:
         return self.send("check-done.sh", details)
+
+    def fail_twice(self) -> None:
+        self.remove_tools()
+        self.configure("echo bad style; exit 1")
+        self.write("a.md", "a\n")
+        for continuing in (False, True):
+            assert self.finish(stop_hook_active=continuing).returncode == 2
 
     def start(self, event: str) -> CompletedProcess[str]:
         return self.send("load-rules.sh", {"hook_event_name": event})
@@ -79,7 +80,7 @@ class TemporaryRepo:
         return self.run(HOOKS / "new-problems.sh", "main", file, *files)
 
     def check_types(self, file: str, *files: str) -> CompletedProcess[str]:
-        return self.run(HOOKS / "new-type-problems.sh", "origin/main", file, *files)
+        return self.check("new-type-problems.sh", file, *files)
 
     def check_typescript(self, file: str, *files: str) -> CompletedProcess[str]:
         return self.run(
@@ -87,10 +88,13 @@ class TemporaryRepo:
         )
 
     def check_security(self, file: str, *files: str) -> CompletedProcess[str]:
-        return self.run(HOOKS / "new-security-problems.sh", "origin/main", file, *files)
+        return self.check("new-security-problems.sh", file, *files)
 
     def check_rust(self, workspace: str) -> CompletedProcess[str]:
-        return self.run(HOOKS / "new-rust-problems.sh", "origin/main", workspace)
+        return self.check("new-rust-problems.sh", workspace)
+
+    def check(self, script: str, *names: str) -> CompletedProcess[str]:
+        return self.run(HOOKS / script, "origin/main", *names)
 
     def list_changed(self) -> str:
         return self.run_step('printf "%s" "$changed"').stdout
@@ -98,13 +102,13 @@ class TemporaryRepo:
     def list_silenced(self) -> str:
         return self.run_step("list_silenced").stdout
 
-    def run_team_checks(self) -> CompletedProcess[str]:
+    def run_quick_checks(self) -> CompletedProcess[str]:
         show = 'touch "$work/skipped" "$work/failed"; cat "$work/skipped"; cat "$work/failed" >&2'
         return self.run_step(f"run_quick_checks; {show}")
 
-    def passed_before(self) -> bool:
-        step = "already_passed || { save_result; exit 1; }"
-        return self.run_step(step).returncode == 0
+    def save_unless_passed(self) -> bool:
+        step = "already_passed || { save_result; echo saved; }"
+        return self.run_step(step).stdout == "saved\n"
 
     def run_step(self, step: str) -> CompletedProcess[str]:
         names = ["common", "changes", "saved-result", "team-checks"]
@@ -165,12 +169,22 @@ class TemporaryRepo:
         self.git(*identity, "commit", "-q", "-m", "change")
 
     def git(self, *arguments: str) -> None:
-        _ = subprocess.run([f"{GIT}/git", *arguments], cwd=self.path, check=True)
+        _ = subprocess.run([f"{GIT_FOLDER}/git", *arguments], cwd=self.path, check=True)
 
     def find_commit(self, name: str) -> str:
-        command = [f"{GIT}/git", "rev-parse", name]
+        command = [f"{GIT_FOLDER}/git", "rev-parse", name]
         return subprocess.check_output(command, cwd=self.path, text=True).strip()
 
     def list_untracked(self) -> str:
-        command = [f"{GIT}/git", "status", "--short"]
+        command = [f"{GIT_FOLDER}/git", "status", "--short"]
         return subprocess.check_output(command, cwd=self.path, text=True)
+
+
+def create_environment(plugin_data: Path) -> dict[str, str]:
+    return {
+        **os.environ,
+        "CLAUDE_PLUGIN_DATA": str(plugin_data),
+        "CODING_STANDARDS": "on",
+        "NODE_COMPILE_CACHE": str(plugin_data / "node"),
+        "PATH": f"{GIT_FOLDER}:{os.environ['PATH']}",
+    }

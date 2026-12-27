@@ -42,6 +42,15 @@ def test_reports_only_new_problems(rust: TemporaryRepo) -> None:
     assert "old_long" not in errors
 
 
+def test_only_new_problems_block_at_finish(rust: TemporaryRepo) -> None:
+    fresh = "pub fn fresh() {\n" + "    call();\n" * 11 + "}\n"
+    rust.write("app/src/lib.rs", RUST + fresh)
+    result = rust.finish()
+    assert result.returncode == 2
+    assert "too many lines (limit 10): fn fresh" in result.stderr
+    assert "old_long" not in result.stderr
+
+
 def test_reports_code_that_does_not_compile_as_skipped(rust: TemporaryRepo) -> None:
     rust.write("app/src/lib.rs", "pub fn broken() -> u8 {}\n")
     assert "cargo clippy could not run in app" in rust.check_rust("app").stderr

@@ -53,11 +53,7 @@ def test_runs_the_finish_checks(repo: TemporaryRepo) -> None:
 
 
 def test_leaves_the_count_of_attempts_alone(repo: TemporaryRepo) -> None:
-    repo.remove_tools()
-    repo.configure("echo bad style; exit 1")
-    repo.write("a.md", "a\n")
-    for continuing in (False, True):
-        assert repo.finish(stop_hook_active=continuing).returncode == 2
+    repo.fail_twice()
     assert "bad style" in repo.push("git push").stderr
     assert repo.finish(stop_hook_active=True).returncode == 0
 

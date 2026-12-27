@@ -1,11 +1,5 @@
 run_quick_checks() {
-  if only_tests_are_uncommitted; then code=; else run_team_checks "${checks:-}"; fi
-}
-
-only_tests_are_uncommitted() {
-  test_files='(^|/)(tests?|__tests__)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.(test|spec)\.[cm]?tsx?$'
-  uncommitted=$(list_changed HEAD)
-  [ -n "$uncommitted" ] && ! printf '%s\n' "$uncommitted" | grep -qvE "$test_files"
+  if only_tests_are_uncommitted; then forget_result; else run_team_checks "${checks:-}"; fi
 }
 
 run_team_checks() {
@@ -16,6 +10,12 @@ run_team_checks() {
       *) record_failure ;;
     esac
   done
+}
+
+only_tests_are_uncommitted() {
+  test_files='(^|/)(tests?|__tests__)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.(test|spec)\.[cm]?tsx?$'
+  uncommitted=$(list_changed HEAD)
+  [ -n "$uncommitted" ] && ! printf '%s\n' "$uncommitted" | grep -qvE "$test_files"
 }
 
 record_failure() {

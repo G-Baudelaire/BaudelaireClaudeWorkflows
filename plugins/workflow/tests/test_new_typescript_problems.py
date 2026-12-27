@@ -163,6 +163,7 @@ def test_reports_a_crash_without_blocking(repo: TemporaryRepo, tmp_path: Path) -
     repo.env["PATH"] = f"{tmp_path}:{repo.env['PATH']}"
     repo.write("a.ts", WRONG)
     result = repo.check_typescript("a.ts")
+    assert result.stdout == ""
     assert "TypeScript could not run" in result.stderr
 
 
@@ -199,8 +200,7 @@ def test_exempts_old_problems_when_the_config_is_new(repo: TemporaryRepo) -> Non
     repo.add_to_main("web/a.ts", WRONG)
     repo.write("web/tsconfig.json", "{}\n")
     repo.write("web/a.ts", WRONG + "console.log(1);\n")
-    result = repo.check_typescript("web/a.ts")
-    assert (result.returncode, result.stdout) == (0, "")
+    assert_silent(repo.check_typescript("web/a.ts"))
 
 
 def test_exempts_old_problems_that_involve_deleted_files(repo: TemporaryRepo) -> None:
