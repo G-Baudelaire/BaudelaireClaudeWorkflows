@@ -45,10 +45,11 @@ cat > "$folder/workflow.html" <<PAGE
 <li><code>/workflow:grill-with-docs</code> sharpens the idea by interviewing you</li>
 <li><code>/workflow:to-spec</code> and <code>/workflow:to-tickets</code> write it down, if it needs more than one session</li>
 <li><code>/workflow:implement</code> builds one ticket, or <code>/workflow:implement-spec</code> builds them all</li>
-<li><code>/workflow:code-review</code> runs the finish checks and reviews the branch, so everything is fixed in one go</li>
+<li><code>/workflow:code-review</code> runs the finish checks, looks for existing Python functions similar to new ones, and reviews the branch, so everything is fixed in one go</li>
 <li><code>/workflow:pr</code> writes the pull request</li>
 <li><code>/workflow:retro</code> suggests what to improve next time</li>
 </ol>
+<p><code>/workflow:find-duplicates</code> compares every Python function in the repo, whenever you like.</p>
 <p>Not sure which to use? Ask <code>/workflow:ask-matt</code>. The skills are by <a href="https://github.com/mattpocock/skills">Matt Pocock</a>.</p>
 
 <h2>What gets checked</h2>
@@ -92,6 +93,7 @@ $(list "${left_out:-}" "" "")
 <ul>
 <li><code>checks.sh</code>: the checks above</li>
 <li><code>GLOSSARY.md</code> and <code>docs/adr</code>: the project's words and decisions</li>
+<li><code>functions.db</code>: saved results for finding similar functions. Safe to delete, since the next review rebuilds it</li>
 <li><code>docs/agents</code>: where issues are tracked, and the labels used</li>
 </ul>
 

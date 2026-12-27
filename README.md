@@ -35,7 +35,19 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 3. `/workflow:implement` builds one ticket, or `/workflow:implement-spec` builds them all. Both end with `/workflow:code-review`, which runs the finish checks first so everything is fixed in one go.
 4. `/workflow:pr` writes the pull request, and `/workflow:retro` suggests what to improve.
 
-`/workflow:ask-matt` helps you choose. Where the skills came from, and how to bring in Matt's updates, is in `plugins/workflow/skills/README.md`.
+`/workflow:find-duplicates` compares every Python function in the repo and reports the ones worth merging. `/workflow:ask-matt` helps you choose. Where the skills came from, and how to bring in Matt's updates, is in `plugins/workflow/skills/README.md`.
+
+### Similar functions
+
+`/workflow:code-review` compares each new or changed Python function with the whole repo, and the review decides which are really duplicates. Nothing blocks on it.
+
+- A model that runs on this machine ([Jina v2 code](https://huggingface.co/jinaai/jina-embeddings-v2-base-code)) turns each function into a vector, so no code is sent anywhere to compare it.
+- Each function lists up to 3 others scoring at least 0.75. Both numbers are at the top of `plugins/workflow/hooks/find_similar.py`.
+- Only the first 1,024 tokens of a function are compared, which is far more than most have.
+- The model relies heavily on names, so a copy with everything renamed can be missed.
+- `test_...` functions are skipped, but test helpers are not.
+- Vectors are kept in `.claude.local/functions.db`. Delete it whenever you like, and the next run rebuilds it.
+- `/workflow:setup` installs the model and its packages, so the plugin's tools take about 1 GB. It doesn't work on Intel Macs, where reviews say so and carry on.
 
 ### Checks
 

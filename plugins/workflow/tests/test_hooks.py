@@ -1,7 +1,11 @@
 import fcntl
 import json
 import os
+import re
+import sqlite3
 import subprocess
+import textwrap
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -28,6 +32,17 @@ NESTED_RUST = (
     "            if b {\n                call();\n            }\n        }\n    }\n}\n"
 )
 UNTYPED = "import json\n\n{name} = json.loads('1')\n"
+READ = "def {name}({path}):\n    with open({path}) as {file}:\n        return json.load({file})\n"
+READ_DECK = READ.format(name="read_deck", path="path", file="file")
+LOAD_DECK = READ.format(name="load_deck", path="deck_path", file="handle")
+ADD = "def add(a, b):\n    return a + b\n"
+WRAPPED = "def make_read_deck():\n" + textwrap.indent(READ_DECK, "    ")
+STOP_AFTER_ONE = """
+CREATE TABLE vectors (key PRIMARY KEY, vector);
+CREATE TRIGGER stop BEFORE INSERT ON vectors
+WHEN (SELECT count(*) FROM vectors) = 1
+BEGIN SELECT RAISE(ABORT, 'stopped'); END;
+"""
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 
 
@@ -205,6 +220,188 @@ def test_review_reports_skipped_checks(repo):
     repo.configure("no-such-tool")
     repo.write("a.md", "a\n")
     assert "no-such-tool could not run" in repo.review().stdout
+
+
+def test_review_lists_existing_functions_similar_to_a_new_one(repo):
+    repo.add_to_main("deck.py", ADD + "\n\n" + READ_DECK)
+    repo.write("notes.py", LOAD_DECK)
+    assert list_pairs(repo.review()) == ["notes.py:1 load_deck ~ deck.py:5 read_deck"]
+
+
+def test_review_compares_a_changed_function(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("notes.py", ADD)
+    repo.write("notes.py", LOAD_DECK)
+    assert list_pairs(repo.review()) == ["notes.py:1 load_deck ~ deck.py:1 read_deck"]
+
+
+def test_review_compares_new_functions_with_each_other_once(repo):
+    repo.write("deck.py", READ_DECK)
+    repo.write("notes.py", LOAD_DECK)
+    assert list_pairs(repo.review()) == ["deck.py:1 read_deck ~ notes.py:1 load_deck"]
+
+
+def test_review_lists_a_copy_of_an_existing_function(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.write("copy.py", READ_DECK)
+    repo.write("deck.py", READ_DECK + "\n\n" + ADD)
+    assert list_pairs(repo.review()) == ["copy.py:1 read_deck ~ deck.py:1 read_deck"]
+
+
+def test_review_ignores_similar_functions_already_on_main(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("notes.py", LOAD_DECK)
+    repo.write("notes.py", LOAD_DECK + "\n\n" + ADD)
+    assert list_pairs(repo.review()) == []
+
+
+def test_review_ignores_a_moved_function(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("notes.py", LOAD_DECK)
+    (repo.path / "notes.py").rename(repo.path / "moved.py")
+    assert list_pairs(repo.review()) == []
+
+
+def test_review_ignores_a_function_similar_to_the_one_around_it(repo):
+    repo.write("deck.py", WRAPPED)
+    assert list_pairs(repo.review()) == []
+
+
+def test_review_compares_test_helpers_but_not_tests(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.write("test_a.py", LOAD_DECK.replace("load_deck", "test_load_deck"))
+    repo.write("test_b.py", LOAD_DECK)
+    pairs = list_pairs(repo.review())
+    assert pairs == ["test_b.py:1 load_deck ~ deck.py:1 read_deck"]
+
+
+def test_review_lists_at_most_three_matches_for_a_function(repo):
+    for number in range(5):
+        repo.add_to_main(f"deck{number}.py", READ_DECK)
+    repo.write("notes.py", LOAD_DECK)
+    assert len(list_pairs(repo.review())) == 3
+
+
+def test_review_skips_ignored_and_broken_files(repo):
+    repo.write("ignored.py", READ_DECK)
+    repo.write("broken.py", READ_DECK + "def (:\n")
+    repo.write("notes.py", LOAD_DECK)
+    assert list_pairs(repo.review()) == []
+
+
+def test_review_carries_on_without_the_model(repo, tmp_path):
+    repo.write("a.py", READ_DECK + "import os  # noqa\n")
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    output = repo.review().stdout
+    assert "Similar functions: could not run" in output
+    assert "a.py: # noqa" in output
+
+
+def test_find_similar_compares_the_whole_repo(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("notes.py", LOAD_DECK)
+    pairs = list_pairs(repo.find_similar())
+    assert pairs == ["deck.py:1 read_deck ~ notes.py:1 load_deck"]
+
+
+def test_find_similar_reuses_saved_vectors(repo, plugin_data, tmp_path):
+    repo.write("deck.py", READ_DECK)
+    repo.write("notes.py", LOAD_DECK)
+    expected = repo.find_similar().stdout
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "python").symlink_to(plugin_data / "tools" / "python")
+    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    assert "load_deck" in expected
+    assert repo.find_similar().stdout == expected
+    repo.write("add.py", ADD)
+    assert "could not run" in repo.find_similar().stdout
+
+
+def test_review_lists_a_copy_pasted_into_the_same_file(repo):
+    first = "class A:\n" + textwrap.indent(READ_DECK, "    ")
+    repo.add_to_main("deck.py", first)
+    repo.write("deck.py", first + "\n\n" + first.replace("A", "B"))
+    assert len(list_pairs(repo.review())) == 1
+
+
+def test_review_lists_a_copy_of_a_moved_function(repo):
+    repo.add_to_main("deck.py", READ_DECK)
+    (repo.path / "deck.py").rename(repo.path / "moved.py")
+    repo.write("pasted.py", READ_DECK)
+    pairs = list_pairs(repo.review())
+    assert pairs == ["pasted.py:1 read_deck ~ moved.py:1 read_deck"]
+
+
+def test_review_ignores_line_endings(repo):
+    both = (READ_DECK + "\n\n" + LOAD_DECK).replace("\n", "\r\n")
+    repo.add_to_main(".gitattributes", "*.py text eol=crlf\n")
+    repo.add_to_main("deck.py", both)
+    repo.write("deck.py", both + "X = 1\r\n")
+    assert list_pairs(repo.review()) == []
+
+
+def test_review_compares_functions_since_a_given_commit(repo):
+    start = repo.find_commit("HEAD")
+    repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("load.py", LOAD_DECK)
+    assert list_pairs(repo.review()) == []
+    pairs = list_pairs(repo.review(start))
+    assert pairs == ["deck.py:1 read_deck ~ load.py:1 load_deck"]
+
+
+def test_review_reports_an_unknown_commit(repo):
+    output = repo.review("no-such-commit").stdout
+    assert "Similar functions: could not run" in output
+
+
+def test_find_similar_ignores_links(repo):
+    repo.write("deck.py", READ_DECK)
+    (repo.path / "link.py").symlink_to("deck.py")
+    assert list_pairs(repo.find_similar()) == []
+
+
+@pytest.mark.parametrize(
+    "start, encoding", [("", "utf-8-sig"), ("# coding: latin-1\nX = 'é'\n", "latin-1")]
+)
+def test_find_similar_reads_other_encodings(repo, start, encoding):
+    repo.write("deck.py", READ_DECK)
+    (repo.path / "load.py").write_text(start + LOAD_DECK, encoding=encoding)
+    assert len(list_pairs(repo.find_similar())) == 1
+
+
+def test_find_similar_lists_the_highest_scores_first(repo):
+    repo.write("a.py", READ_DECK)
+    repo.write("b.py", LOAD_DECK)
+    repo.write("c.py", LOAD_DECK)
+    output = repo.find_similar().stdout
+    scores = re.findall(r"^[01]\.\d\d", output, re.MULTILINE)
+    assert len(set(scores)) > 1
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_find_similar_carries_on_after_an_interruption(repo):
+    repo.write("deck.py", READ_DECK)
+    repo.write("load.py", LOAD_DECK)
+    with closing(repo.open_vectors()) as database:
+        database.executescript(STOP_AFTER_ONE)
+        assert "could not run" in repo.find_similar().stdout
+        assert database.execute("SELECT count(*) FROM vectors").fetchone() == (1,)
+        database.execute("DROP TRIGGER stop")
+    assert len(list_pairs(repo.find_similar())) == 1
+
+
+def test_find_similar_says_how_to_fix_a_damaged_database(repo):
+    repo.write("deck.py", READ_DECK)
+    repo.write(".claude.local/functions.db", "not a database" * 100)
+    output = repo.find_similar().stdout
+    assert "could not run" in output
+    assert "Delete" in output
+    assert "functions.db" in output
+
+
+def test_find_similar_does_nothing_before_setup(repo):
+    repo.config.unlink()
+    assert_silent(repo.find_similar())
 
 
 def test_done_checks_files_changed_outside_the_edit_tool(repo):
@@ -596,10 +793,28 @@ def test_tools_are_installed_once(plugin_data):
     assert output == "Tools already installed\n"
 
 
+def test_tools_are_not_marked_installed_after_a_failure(tmp_path):
+    folder = tmp_path / "python" / "bin"
+    folder.mkdir(parents=True)
+    for name in ["npm", "uv", "shasum", "uncomment"]:
+        (folder / name).write_text("#!/bin/sh\necho fake\n")
+        (folder / name).chmod(0o755)
+    environment = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}"}
+    command = ["sh", HOOKS / "install-tools.sh", tmp_path]
+    assert subprocess.run(command, check=False, env=environment).returncode != 0
+    assert not (tmp_path / "version").exists()
+
+
 def write_settings_over(repo, old):
     repo.write(".claude/settings.local.json", json.dumps(old))
     assert repo.write_settings().returncode == 0
     return json.loads((repo.path / ".claude" / "settings.local.json").read_text())
+
+
+def list_pairs(result):
+    assert "Similar functions: " in result.stdout
+    assert "could not run" not in result.stdout
+    return re.findall(r"^[01]\.\d\d (.+ ~ .+)$", result.stdout, re.MULTILINE)
 
 
 def assert_silent(result):
@@ -653,8 +868,18 @@ class SampleRepo:
     def finish(self, **details):
         return self.send("check-done.sh", details)
 
-    def review(self):
-        command = ["sh", HOOKS / "check-review.sh", self.env["CLAUDE_PLUGIN_DATA"]]
+    def review(self, *since):
+        return self.report("check-review.sh", *since)
+
+    def open_vectors(self):
+        return sqlite3.connect(self.config.parent / "functions.db", isolation_level=None)
+
+    def find_similar(self):
+        return self.report("find-similar.sh")
+
+    def report(self, script, *arguments):
+        data = self.env["CLAUDE_PLUGIN_DATA"]
+        command = ["sh", HOOKS / script, data, *arguments]
         options = {"env": self.env, "capture_output": True, "text": True}
         return subprocess.run(command, cwd=self.path, check=False, **options)
 
@@ -714,6 +939,11 @@ class SampleRepo:
         self.git("checkout", "-q", "-b", "feature")
         self.write(".git/info/exclude", "/.claude.local/\n")
         self.write(".claude.local/checks.sh", "base=main\n")
+
+    def add_to_main(self, name, content):
+        self.write(name, content)
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def commit(self):
         identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]

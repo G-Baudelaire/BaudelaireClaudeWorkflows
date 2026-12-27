@@ -17,7 +17,7 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 ### 1. Run the finish checks and pin the fixed point
 
-Run `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-review.sh" "${CLAUDE_PLUGIN_DATA}"` with a 10-minute timeout. It prints the branch point, anything the finish checks found, and any checks this branch silenced. Don't fix anything yet: every finding goes in the report, so that it is all fixed in one go. If it prints nothing, the checks are off or not set up here: say so in the report and carry on.
+Run `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-review.sh" "${CLAUDE_PLUGIN_DATA}"` with a 10-minute timeout. If the user gave a fixed point, add it as a second argument. If it times out, run it again: comparing functions is slow the first time in a large repo, and carries on where it stopped. If it still times out, say in the report that functions were not compared. It prints the branch point, anything the finish checks found, any checks this branch silenced, and existing Python functions similar to the ones this branch adds or changes. Don't fix anything yet: every finding goes in the report, so that it is all fixed in one go. If it prints nothing, the checks are off or not set up here: say so in the report and carry on.
 
 Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, use the branch point. If there isn't one, ask.
 
@@ -46,7 +46,7 @@ On top of whatever the repo documents, the Standards axis always carries the **s
 Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 - **Mysterious Name**: a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.
-- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.
+- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change, or in a similar function from step 1. → use the existing function, or extract the shared shape and call it from both.
 - **Feature Envy**: a method that reaches into another object's data more than its own. → move the method onto the data it envies.
 - **Data Clumps**: the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.
 - **Primitive Obsession**: a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.
@@ -66,6 +66,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - Both diff commands and the commit list.
 - The suppressions and linter settings changes from step 1, asking whether each one is justified.
+- The similar functions from step 1, with the brief in `${CLAUDE_PLUGIN_ROOT}/standards/similar-functions.md`, pasted in full. Duplicates count as Duplicated Code.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
 - The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces."
 
@@ -79,7 +80,7 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 ### 5. Aggregate
 
-Present the results of step 1 under `## Finish checks`, then the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Failed finish checks must be fixed; list them all, and every silenced check. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Present the results of step 1 under `## Finish checks`, then the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Failed finish checks must be fixed; list them all, and every silenced check. If the similar functions could not run, say so. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
