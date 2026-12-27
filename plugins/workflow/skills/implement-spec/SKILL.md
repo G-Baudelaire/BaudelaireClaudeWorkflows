@@ -28,8 +28,11 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
+   - then, before any other work, runs `install_command` from `.claude.local/checks.sh` in the main checkout, if it is set: once, exactly as written, from the root of its own worktree. The worktree keeps its own packages, never linked to or shared with another checkout. If the install fails, it stops there and reports the command and its output;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
+
+   When one reports a failed install, tell the user straight away and start no more until it is fixed, since every new worktree runs the same command.
 
 5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
 

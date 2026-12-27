@@ -60,3 +60,15 @@ def test_writes_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) ->
     assert result.returncode == 1
     assert "run /workflow:setup" in result.stderr
     assert not repo.settings.exists()
+
+
+def test_allows_a_simple_install_command(repo: TemporaryRepo) -> None:
+    repo.configure_install("uv sync --locked")
+    settings = repo.write_settings_over({})
+    assert "Bash(uv sync --locked)" in settings["permissions"]["allow"]
+
+
+def test_asks_before_a_compound_install_command(repo: TemporaryRepo) -> None:
+    repo.configure_install("npm ci && uv sync --locked")
+    settings = repo.write_settings_over({})
+    assert settings["permissions"]["allow"] == ALLOWED

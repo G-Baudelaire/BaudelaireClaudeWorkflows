@@ -58,13 +58,14 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 
 - Problems already on the main branch are ignored by my checks, so old untyped functions can be edited without typing them.
 - `quick_checks` and `team_pipeline` are set in `.claude.local/checks.sh`, and each holds one or more commands, one per line. They used to be called `checks` and `push_checks`. A config with an old name gives a notice when Claude finishes changing code, and blocks its pushes until you run `/workflow:setup`, which moves the commands over.
+- `install_command` is optional, and is set there too. `/workflow:implement-spec` runs it once in each new worktree before work starts, so each has its own packages. Setup times it and says if it is slow. The model for similar functions and its saved vectors are shared by every worktree.
 - My checks run first, then the team's, even when the team already checks types. Claude gets one list, with mine first.
 - Python types are checked with basedpyright, which needs the project's packages in `.venv`.
 - TypeScript is checked by its compiler in strict mode, using the nearest `tsconfig.json`. It needs the project's packages in `node_modules`, and skips files that the config leaves out.
 - When types can't be checked, Claude says so and carries on. Missing type hints are still reported.
 - Claude pauses after 3 attempts without progress.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
-- Setup allows file edits and the team's simple checks. My own Claude Code permission mode decides the rest.
+- Setup allows file edits, the team's simple checks and a simple install command. My own Claude Code permission mode decides the rest.
 - Everything is private. Checks, glossary, decision records and issue tracker settings live in `.claude.local`, which git ignores, and `.claude.local/workflow.html` explains them. Nothing backs that folder up, so copy it before re-cloning.
 - Claude asks before changing `.claude.local/checks.sh`, because the hooks run its commands.
 - `CODING_STANDARDS=off claude` starts a session without the checks and rules.

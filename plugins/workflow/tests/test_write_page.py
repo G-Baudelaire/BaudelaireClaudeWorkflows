@@ -50,3 +50,10 @@ def test_names_both_settings(repo: TemporaryRepo) -> None:
     quick, _, pipeline = text.partition("<code>team_pipeline</code>")
     assert "<code>make lint</code>" in quick.split("<code>quick_checks</code>")[1]
     assert "<code>make ci</code>" in pipeline
+
+
+def test_shows_the_install_command(repo: TemporaryRepo) -> None:
+    repo.configure_install("npm ci && echo <done>")
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    install = text.split("<code>install_command</code>")[1]
+    assert "<li><code>npm ci &amp;&amp; echo &lt;done&gt;</code></li>" in install
