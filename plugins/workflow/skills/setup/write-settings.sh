@@ -49,7 +49,7 @@ merge_settings() {
 }
 
 list_simple_checks() {
-  printf '%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
+  printf '%s\n%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" "${install_command:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
 }
 
 main

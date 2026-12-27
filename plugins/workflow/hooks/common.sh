@@ -13,7 +13,7 @@ load_config() {
   private=$(dirname "$git_folder")/.claude.local
   config=$private/checks.sh
   [ -f "$config" ] || return
-  unset checks push_checks quick_checks team_pipeline
+  unset checks push_checks quick_checks team_pipeline install_command
   . "$config"
   return 0
 }

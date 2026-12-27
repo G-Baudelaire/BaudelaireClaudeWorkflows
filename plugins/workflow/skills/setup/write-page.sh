@@ -17,6 +17,7 @@ print_page() {
   print_head
   print_introduction
   print_steps
+  print_install
   print_checks
   print_permissions
   print_left_out
@@ -83,6 +84,15 @@ print_building_steps() {
 <li><code>/workflow:code-review</code> runs the finish checks, looks for existing Python functions similar to new ones, and reviews the branch, so everything is fixed in one go</li>
 <li><code>/workflow:pr</code> writes the pull request</li>
 <li><code>/workflow:retro</code> suggests what to improve next time</li>
+HTML
+}
+
+print_install() {
+  cat <<HTML
+<h2>In each new worktree (<code>install_command</code>)</h2>
+<p><code>/workflow:implement-spec</code> builds each ticket in its own worktree, and installs that worktree's own packages with this before work starts.</p>
+$(list_commands "${install_command:-}")
+
 HTML
 }
 
