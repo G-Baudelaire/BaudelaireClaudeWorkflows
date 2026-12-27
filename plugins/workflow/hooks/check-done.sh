@@ -4,6 +4,7 @@ hooks=$(cd "$(dirname "$0")" && pwd)
 . "$hooks/changes.sh"
 . "$hooks/saved-result.sh"
 . "$hooks/team-checks.sh"
+. "$hooks/agent-state.sh"
 
 main() {
   checks_are_on || exit 0
@@ -12,12 +13,15 @@ main() {
   find_changes
   [ -n "$changed" ] || exit 0
   make_work_folder || exit 1
-  needs_checks || exit 0
+  needs_checks || { mark_done; exit 0; }
   run_checks
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi
 }
 
-needs_checks() { uses_old_names || ! already_passed; }
+needs_checks() {
+  ! is_subagent || changed_since_start || return
+  uses_old_names || ! already_passed
+}
 
 run_checks() {
   note_old_names >> "$work/skipped"
@@ -72,17 +76,24 @@ check_typescript_types() {
 report_failures() {
   note_old_names >> "$work/failed"
   if may_continue; then
-    { echo "Fix these first:"; cat "$work/failed"; } >&2
+    send_back
     exit 2
   fi
   jq -n --rawfile failed "$work/failed" '{continue: false, stopReason: "Paused: no progress on these checks. Take a look before continuing.\n\($failed)"}'
   exit 0
 }
 
+send_back() {
+  reason="Fix these first:
+$(cat "$work/failed")"
+  printf '%s\n' "$reason" >&2
+  jq -n --arg reason "$reason" '{decision: "block", reason: $reason}'
+}
+
 may_continue() {
   failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
   event=$(read_field .hook_event_name)
-  [ "$event" = PreToolUse ] || [ "$event" = Review ] || "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)"
+  [ "$event" = PreToolUse ] || [ "$event" = Review ] || "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)" "$(read_field .agent_id)"
 }
 
 report_success() {
@@ -92,6 +103,7 @@ $(cat "$work/skipped")
 "
   else
     save_result
+    mark_done
   fi
   notice=${notice:-}$(list_silenced)
   [ -z "$notice" ] || jq -n --arg notice "$notice" '{systemMessage: $notice}'
