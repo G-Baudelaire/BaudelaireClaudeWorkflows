@@ -23,9 +23,7 @@ describe_chart() {
 }
 
 print_page() {
-  print_head
-  print_introduction
-  print_steps
+  print_opening
   print_flowchart
   print_install
   print_checks
@@ -34,6 +32,12 @@ print_page() {
   print_rules
   print_private_files
   print_changing
+}
+
+print_opening() {
+  print_head
+  print_introduction
+  print_steps
 }
 
 print_head() {
@@ -103,7 +107,7 @@ print_flowchart() {
   echo '<script type="application/json" id="flowchart-data">'
   printf '%s\n' "$chart" | sed 's/</\\u003c/g'
   echo "</script>"
-  echo "<script>"
+  echo '<script type="module">'
   cat "$flowchart/chart.js"
   echo "</script>"
 }
@@ -131,20 +135,27 @@ print_finish_checks() {
   cat <<HTML
 <h2>1. When Claude or a subagent finishes</h2>
 <p>Your checks run first, then the team's, and Claude gets both lists together. It can't finish while any fail. It pauses for you after 3 attempts without progress, or 10 in total.
-When they pass, it lists any new suppressions and changed linter settings on your branch. A check that can't run is only a notice here, but it blocks a push.</p>
+When they pass, it lists any new suppressions and changed linter settings on your branch. A check that can't run is only a notice here, but it blocks a push. The same goes for a mistake in <code>checks.sh</code>, or a base branch that can't be found.</p>
 <p>A subagent that changed code must pass the same checks in its own folder, including work it has committed. It stops at the same limits, and its work stays where it is. Subagents that changed nothing, such as reviewers, finish without checks.</p>
 <p>Before <code>/workflow:implement-spec</code> merges a ticket, the same checks run again in its worktree. Work that fails is not merged. One fresh subagent takes over in the same worktree, and if it also gets stuck, Claude asks you. Other tickets carry on. Checks that couldn't run don't stop a merge, but are listed in the final report.</p>
 HTML
   print_my_finish_checks
-  echo "<h3>The team's quick checks (<code>quick_checks</code>)</h3>"
-  list_commands "${quick_checks:-}"
-  echo
+  print_quick_checks
 }
 
 print_my_finish_checks() {
   cat <<HTML
 <h3>Your checks</h3>
 <ul><li>New problems in changed files: functions over 10 lines, deep nesting, comments, and JSON layout</li><li>Missing type hints on new Python and TypeScript functions</li><li>New type problems in Python and TypeScript, including <code>Any</code>, even when the team checks types too. Python needs the project's packages in <code>.venv</code>. TypeScript needs a <code>tsconfig.json</code> and packages in <code>node_modules</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
+HTML
+}
+
+print_quick_checks() {
+  cat <<HTML
+<h3>The team's quick checks (<code>quick_checks</code>)</h3>
+$(list_commands "${quick_checks:-}")
+<p>When the branch only deletes files, these are the only checks that run, without the commands that use <code>\$changed</code>.</p>
+
 HTML
 }
 
@@ -159,12 +170,19 @@ print_push_checks() {
   cat <<HTML
 <h2>2. Before Claude pushes</h2>
 <p>The push is blocked while any of these fail or can't run, and Claude is told which and why. This is the same in a worktree, and for a subagent.</p>
+$(print_push_target)
 <h3>Your checks</h3>
 <ul><li>Everything under "Your checks" above, unless this code already passed when Claude finished</li><li>Secrets in any commit not pushed yet</li></ul>
 <h3>The team pipeline (<code>team_pipeline</code>)</h3>
 $(list_commands "${team_pipeline:-}")
 <p>The team's quick checks run here only when there is no team pipeline, so that nothing runs twice.</p>
 
+HTML
+}
+
+print_push_target() {
+  cat <<HTML
+<p>Only the commit checked out in the folder where Claude works is checked, so Claude can push only that commit. It must commit everything first, in a separate command, and the same goes for a merge, pull, rebase or reset. It is told to push another branch from that branch's own worktree. Deleting a remote branch sends no code, so it isn't checked.</p>
 HTML
 }
 

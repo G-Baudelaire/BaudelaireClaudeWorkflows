@@ -32,11 +32,9 @@ def test_says_where_the_private_docs_are(repo: TemporaryRepo) -> None:
 def test_names_the_main_checkouts_docs_in_a_worktree(
     repo: TemporaryRepo, tmp_path: Path
 ) -> None:
-    main = repo.path
-    repo.git("worktree", "add", "-q", "-b", "ticket", str(tmp_path / "ticket"))
-    repo.path = tmp_path / "ticket"
-    context = read_hook_output(repo.start("SubagentStart"))["additionalContext"]
-    assert f"{main.resolve()}/.claude.local" in context
+    ticket = repo.add_worktree(tmp_path / "ticket")
+    context = read_hook_output(ticket.start("SubagentStart"))["additionalContext"]
+    assert f"{repo.path.resolve()}/.claude.local" in context
 
 
 def test_does_nothing_before_setup(repo: TemporaryRepo) -> None:

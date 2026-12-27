@@ -20,3 +20,5 @@ changed_since_start() {
 }
 
 mark_done() { [ ! -f "${started:-}" ] || printf '%s\ndone\n' "$tree" > "$started"; }
+
+forget_start() { started=; }

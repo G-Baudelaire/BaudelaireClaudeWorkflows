@@ -39,12 +39,11 @@ def test_checks_committed_work_in_the_subagents_worktree(
     failing_repo: TemporaryRepo, tmp_path: Path
 ) -> None:
     failing_repo.configure("pwd; exit 1")
-    failing_repo.git("worktree", "add", "-q", "-b", "ticket", str(tmp_path / "ticket"))
-    failing_repo.path = tmp_path / "ticket"
-    failing_repo.start_subagent()
-    failing_repo.write("b.md", "b\n")
-    failing_repo.commit()
-    assert f"{failing_repo.path.resolve()}\n" in failing_repo.finish_subagent().stderr
+    ticket = failing_repo.add_worktree(tmp_path / "ticket")
+    ticket.start_subagent()
+    ticket.write("b.md", "b\n")
+    ticket.commit()
+    assert f"{ticket.path.resolve()}\n" in ticket.finish_subagent().stderr
 
 
 def test_stops_a_stuck_subagent_and_keeps_its_work(failing_repo: TemporaryRepo) -> None:
@@ -82,6 +81,7 @@ def test_blocks_only_the_push_when_a_check_cannot_run(repo: TemporaryRepo) -> No
     (repo.path / ".venv").unlink()
     repo.start_subagent()
     repo.write("a.py", "a = 1\n")
+    repo.commit()
     push = repo.push("git push", agent_id="a")
     assert push.returncode == 2
     assert "basedpyright needs a .venv" in push.stderr
@@ -176,8 +176,8 @@ def test_ignores_work_in_other_agents_worktrees(
 ) -> None:
     failing_repo.write(".gitignore", ignored)
     failing_repo.start_subagent()
-    folder = ".claude/worktrees/other"
-    failing_repo.git("worktree", "add", "-q", "-b", "other", folder)
+    folder = failing_repo.path / ".claude" / "worktrees" / "other"
+    _ = failing_repo.add_worktree(folder)
     assert_silent(failing_repo.finish_subagent())
     failing_repo.write("b.md", "b\n")
     assert failing_repo.finish_subagent().returncode == 2

@@ -34,7 +34,7 @@ def test_lists_silenced_checks_even_after_they_passed(repo: TemporaryRepo) -> No
 
 def test_reports_skipped_checks(repo: TemporaryRepo) -> None:
     repo.configure("no-such-tool")
-    repo.write("a.md", "a\n")
+    repo.delete("old.json")
     assert "no-such-tool could not run" in repo.review().stdout
 
 
@@ -85,3 +85,10 @@ def test_does_nothing_outside_a_repo(repo: TemporaryRepo, tmp_path: Path) -> Non
     repo.path = tmp_path
     repo.write("a.py", LONG)
     assert_silent(repo.review())
+
+
+def test_says_when_the_base_branch_does_not_exist(repo: TemporaryRepo) -> None:
+    _ = repo.config.write_text("base=trunk\n")
+    output = repo.review().stdout
+    assert "Finish checks: could not run" in output
+    assert "No commit is shared with trunk" in output

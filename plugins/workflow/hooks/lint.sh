@@ -47,7 +47,8 @@ check_typescript() {
 }
 
 check_json() {
-  set -- "$node_tools/biome" format --config-path="$standards/json" "$1"
+  file=$1
+  set -- "$node_tools/biome" format --config-path="$standards/json" "$file"
   "$@" >/dev/null 2>&1
   case $? in
     0) ;;
