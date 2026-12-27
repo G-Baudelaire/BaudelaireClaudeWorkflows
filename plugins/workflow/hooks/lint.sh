@@ -3,6 +3,27 @@ standards=$(cd "$(dirname "$0")/../standards" && pwd)
 python_tools=$CLAUDE_PLUGIN_DATA/tools/python/bin
 node_tools=$CLAUDE_PLUGIN_DATA/tools/node_modules/.bin
 
+main() {
+  for file; do
+    [ -f "$file" ] || continue
+    check_file "$file" || exit 1
+  done
+}
+
+check_file() {
+  case $1 in
+    *.py | *.pyi) check_python "$1" && find_comments "$1" ;;
+    *.ts | *.tsx | *.mts | *.cts) check_typescript "$1" && find_comments "$1" ;;
+    *.rs) find_comments "$1" ;;
+    *.json) check_json "$1" ;;
+  esac
+}
+
+check_python() {
+  run "$python_tools/ruff" check --no-cache --quiet --config="$standards/python/ruff.toml" --output-format=concise "$1"
+  run "$python_tools/flake8" --config="$standards/python/flake8.ini" "$1"
+}
+
 run() {
   output=$("$@" 2>/dev/null) && return
   printf '%s\n' "$output" | grep -E ':[0-9]+:[0-9]+:' || fail "$1"
@@ -19,11 +40,6 @@ find_comments() {
     | "\(.path):\(.line): Remove this comment: \(.text | split("\n")[0])"'
 }
 
-check_python() {
-  run "$python_tools/ruff" check --no-cache --quiet --config="$standards/python/ruff.toml" --output-format=concise "$1"
-  run "$python_tools/flake8" --config="$standards/python/flake8.ini" "$1"
-}
-
 check_typescript() {
   run "$node_tools/oxlint" --config="$standards/typescript/oxlintrc.json" --format=unix "$1"
 }
@@ -37,12 +53,4 @@ check_json() {
   esac
 }
 
-for file; do
-  [ -f "$file" ] || continue
-  case $file in
-    *.py | *.pyi) check_python "$file" && find_comments "$file" ;;
-    *.ts | *.tsx | *.mts | *.cts) check_typescript "$file" && find_comments "$file" ;;
-    *.rs) find_comments "$file" ;;
-    *.json) check_json "$file" ;;
-  esac || exit 1
-done
+main "$@"

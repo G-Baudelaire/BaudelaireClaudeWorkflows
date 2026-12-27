@@ -1,10 +1,29 @@
-[ "${CODING_STANDARDS:-on}" = off ] && [ "$(basename "$0")" != load-rules.sh ] && exit 0
-hooks=$(cd "$(dirname "$0")" && pwd)
-input=$(cat)
-field() { printf '%s' "$input" | jq -r "$1 // empty"; }
+checks_are_on() { [ "${CODING_STANDARDS:-on}" != off ]; }
 
-count_failures() {
-  grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
+read_event() { input=$(cat); }
+
+read_field() { printf '%s' "$input" | jq -r "$1 // empty"; }
+
+enter_event_folder() { cd "$(read_field .cwd)"; }
+
+load_config() {
+  git_folder=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return
+  private=$(dirname "$git_folder")/.claude.local
+  config=$private/checks.sh
+  [ -f "$config" ] || return
+  . "$config"
+  return 0
+}
+
+enter_repo() {
+  root=$(git rev-parse --show-toplevel)
+  cd "$root"
+}
+
+make_work_folder() {
+  work=$(mktemp -d) || return
+  trap 'rm -rf "$work"' EXIT
+  work=$(cd "$work" && pwd -P)
 }
 
 run_team_checks() {
@@ -12,12 +31,18 @@ run_team_checks() {
     output=$(sh -c "$check" 2>&1 < /dev/null) && continue
     case $? in
       126 | 127) echo "$check could not run" >> "$work/skipped" ;;
-      *)
-        printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
-        printf '%s\n' "$output" | count_failures >> "$work/counts"
-        ;;
+      *) record_failure ;;
     esac
   done
+}
+
+record_failure() {
+  printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
+  printf '%s\n' "$output" | count_failures >> "$work/counts"
+}
+
+count_failures() {
+  grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
 }
 
 find_similar() {
@@ -33,12 +58,3 @@ explain_failure() {
   esac
   printf 'Similar functions: could not run. %s\n%s\n' "$1" "$advice"
 }
-
-cd "$(field .cwd)" || exit 0
-git_folder=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
-private=$(dirname "$git_folder")/.claude.local
-config=$private/checks.sh
-[ -f "$config" ] || exit 0
-. "$config"
-root=$(git rev-parse --show-toplevel)
-cd "$root" || exit 0
