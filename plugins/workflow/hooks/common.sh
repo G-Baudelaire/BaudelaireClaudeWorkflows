@@ -20,6 +20,12 @@ run_team_checks() {
   done
 }
 
+find_similar() {
+  tools=$CLAUDE_PLUGIN_DATA/tools
+  "$tools/python/bin/python" -I "$hooks/find_similar.py" "$tools" "$private/functions.db" "$@" 2> "$work/similar" ||
+    echo "Similar functions: could not run. Try /workflow:setup. $(tail -n 1 "$work/similar")"
+}
+
 cd "$(field .cwd)" || exit 0
 git_folder=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 private=$(dirname "$git_folder")/.claude.local

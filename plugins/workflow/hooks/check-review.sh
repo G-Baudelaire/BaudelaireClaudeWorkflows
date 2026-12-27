@@ -14,3 +14,4 @@ else
 fi
 message=$(jq -r '.systemMessage // empty' "$work/result")
 printf '%s\n' "${message:-$(list_silenced)}"
+[ -z "$commit" ] || find_similar "$commit"

@@ -6,3 +6,5 @@ Darwin-arm64 93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5 ht
 Darwin-x86_64 a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45 https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_amd64
 Linux-aarch64 883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64
 Linux-x86_64 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+any 63363fc178428b74620c6f3780cbc7191883fa5c7f84c0945c45eb5c4256733b https://huggingface.co/jinaai/jina-embeddings-v2-base-code/resolve/516f4baf13dec4ddddda8631e019b5737c8bc250/onnx/model.onnx
+any b01c78a902aa4facb2f47f95449f48e2f7bbfea5d2472ee2f6ce92323c6f86e5 https://huggingface.co/jinaai/jina-embeddings-v2-base-code/resolve/516f4baf13dec4ddddda8631e019b5737c8bc250/tokenizer.json
