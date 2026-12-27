@@ -181,8 +181,9 @@ class TemporaryRepo:
 
 
 def create_environment(plugin_data: Path) -> dict[str, str]:
+    inherited = {key: os.environ[key] for key in os.environ if key != "changed"}
     return {
-        **os.environ,
+        **inherited,
         "CLAUDE_PLUGIN_DATA": str(plugin_data),
         "CODING_STANDARDS": "on",
         "NODE_COMPILE_CACHE": str(plugin_data / "node"),
