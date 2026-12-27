@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from results import assert_silent, read_notice
 from samples import UNTYPED
 from temporary_repo import TemporaryRepo
@@ -45,9 +43,7 @@ def test_skips_types_without_a_virtual_environment(repo: TemporaryRepo) -> None:
     assert "basedpyright needs a .venv" in read_notice(result)
 
 
-def test_reports_a_missing_type_checker_without_blocking(
-    repo: TemporaryRepo, tmp_path: Path
-) -> None:
-    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+def test_reports_a_missing_type_checker_without_blocking(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
     repo.write("a.py", "a = 1\n")
     assert "basedpyright could not run" in read_notice(repo.finish())

@@ -33,7 +33,10 @@ def test_reports_only_new_problems(rust: TemporaryRepo) -> None:
     fresh = "pub fn fresh() {\n" + "    call();\n" * 11 + "}\n"
     rust.write("app/src/lib.rs", RUST + fresh + NESTED_RUST)
     errors = rust.finish().stderr
-    assert "app/src/lib.rs: this function has too many lines (limit 10): fn fresh" in errors
+    assert (
+        "app/src/lib.rs: this function has too many lines (limit 10): fn fresh"
+        in errors
+    )
     assert "app/src/lib.rs: this block is too nested" in errors
     assert "old_long" not in errors
 

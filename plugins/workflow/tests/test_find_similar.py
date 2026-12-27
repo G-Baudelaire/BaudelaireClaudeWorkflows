@@ -208,11 +208,15 @@ def test_carries_on_after_an_interruption(
     assert len(searcher.compare_all()) == 1
 
 
-def test_the_script_compares_the_whole_repo(repo: TemporaryRepo) -> None:
+def test_the_script_compares_the_whole_repo_and_lists_the_best_first(
+    repo: TemporaryRepo,
+) -> None:
     repo.add_to_main("deck.py", READ_DECK)
+    repo.add_to_main("load.py", LOAD_DECK)
     repo.add_to_main("notes.py", LOAD_DECK)
     pairs = list_pairs(repo.find_similar())
-    assert pairs == ["deck.py:1 read_deck ~ notes.py:1 load_deck"]
+    assert pairs[0] == "load.py:1 load_deck ~ notes.py:1 load_deck"
+    assert len(pairs) == 3
 
 
 def test_the_script_says_how_to_fix_a_damaged_database(repo: TemporaryRepo) -> None:

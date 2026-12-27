@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from results import assert_silent, read_notice
 from samples import LOCK, NEW_TOKEN, OLD_TOKEN
 from temporary_repo import TemporaryRepo
@@ -26,10 +24,8 @@ def test_reports_only_new_vulnerabilities(repo: TemporaryRepo) -> None:
     assert "old/uv.lock" not in result.stderr
 
 
-def test_reports_missing_tools_without_blocking(
-    repo: TemporaryRepo, tmp_path: Path
-) -> None:
-    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+def test_reports_missing_tools_without_blocking(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
     repo.write("a.yaml", NEW_TOKEN)
     result = repo.finish()
     assert result.returncode == 0

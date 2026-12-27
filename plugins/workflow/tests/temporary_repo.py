@@ -30,6 +30,9 @@ class TemporaryRepo:
         settings = f"base=main\nchecks='{lines}'\npush_checks='{push_checks}'\n"
         _ = self.config.write_text(settings)
 
+    def remove_tools(self) -> None:
+        self.env["CLAUDE_PLUGIN_DATA"] = str(self.path / "missing")
+
     def finish(self, **details: object) -> CompletedProcess[str]:
         return self.send("check-done.sh", details)
 

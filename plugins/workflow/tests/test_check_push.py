@@ -1,12 +1,10 @@
-from pathlib import Path
-
 import pytest
 from results import assert_silent, read_notice
 from samples import LONG, NEW_TOKEN
 from temporary_repo import TemporaryRepo
 
 
-def test_runs_the_full_pipeline(repo: TemporaryRepo) -> None:
+def test_runs_the_push_checks(repo: TemporaryRepo) -> None:
     repo.configure("echo quick; exit 1", push_checks="echo full; exit 1")
     result = repo.push("git push -u origin feature")
     assert result.returncode == 2
@@ -59,10 +57,8 @@ def test_must_be_separate_from_the_commit(repo: TemporaryRepo) -> None:
     assert "separate command" in result.stderr
 
 
-def test_reports_missing_tools_without_blocking(
-    repo: TemporaryRepo, tmp_path: Path
-) -> None:
-    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+def test_reports_missing_tools_without_blocking(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
     repo.configure(push_checks="no-such-tool")
     result = repo.push("git push")
     assert result.returncode == 0

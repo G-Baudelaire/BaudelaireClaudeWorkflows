@@ -54,9 +54,9 @@ def test_reports_an_unknown_commit(repo: TemporaryRepo) -> None:
     assert "Similar functions: could not run" in output
 
 
-def test_carries_on_without_the_model(repo: TemporaryRepo, tmp_path: Path) -> None:
+def test_carries_on_without_the_model(repo: TemporaryRepo) -> None:
     repo.write("a.py", READ_DECK + "import os  # noqa\n")
-    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+    repo.remove_tools()
     output = repo.review().stdout
     assert "Similar functions: could not run" in output
     assert "a.py: # noqa" in output

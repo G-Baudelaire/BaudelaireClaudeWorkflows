@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 from results import assert_silent, read_notice
 from samples import CALL, LONG, LONG_TS, OLD
@@ -56,10 +54,8 @@ def test_accepts_clean_or_exempt_files(
     assert_silent(repo.finish())
 
 
-def test_reports_missing_linters_without_blocking(
-    repo: TemporaryRepo, tmp_path: Path
-) -> None:
-    repo.env["CLAUDE_PLUGIN_DATA"] = str(tmp_path)
+def test_reports_missing_linters_without_blocking(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
     repo.write("a.py", LONG)
     result = repo.finish()
     assert result.returncode == 0
