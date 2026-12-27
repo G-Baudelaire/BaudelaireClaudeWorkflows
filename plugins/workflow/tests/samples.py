@@ -1,7 +1,7 @@
-CALL = "    a()\n"
+CALL = "    print()\n"
 LONG = "def run():\n" + CALL * 11
 OLD = "def old(size):\n" + CALL * 40
-LONG_TS = "function run() {\n" + "  a();\n" * 11 + "}\n"
+LONG_TS = "function run() {\n" + "  console.log();\n" * 11 + "}\n"
 LOCK = (
     'version = 1\n\n[[package]]\nname = "jinja2"\nversion = "{version}"\n'
     'source = {{ registry = "https://pypi.org/simple" }}\n'

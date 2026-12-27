@@ -27,12 +27,22 @@ def test_finds_the_projects_own_modules(repo: TemporaryRepo) -> None:
     assert_silent(repo.finish())
 
 
-def test_leaves_types_to_the_team_when_it_runs_basedpyright(
-    repo: TemporaryRepo,
-) -> None:
+def test_checks_types_even_when_the_team_runs_basedpyright(repo: TemporaryRepo) -> None:
     repo.configure("true basedpyright")
     repo.write("a.py", UNTYPED.format(name="fresh"))
+    assert 'a.py:3: Type of "fresh" is Any (reportAny)' in repo.finish().stderr
+
+
+def test_accepts_importing_a_file_from_the_same_folder(repo: TemporaryRepo) -> None:
+    repo.write("web/sizes.py", "size: int = 1\n")
+    repo.write("web/b.py", "from sizes import size\n\nprint(size)\n")
     assert_silent(repo.finish())
+
+
+def test_reports_an_import_that_cannot_be_found(repo: TemporaryRepo) -> None:
+    repo.write("a.py", "from no_such_module import size\n\nprint(size)\n")
+    errors = repo.finish().stderr
+    assert 'a.py:1: Import "no_such_module" could not be resolved' in errors
 
 
 def test_skips_types_without_a_virtual_environment(repo: TemporaryRepo) -> None:

@@ -5,6 +5,7 @@ from plugins.workflow.tests.samples import CALL, LONG, LONG_TS, OLD
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 NESTED = "def run():\n if a:\n  for x in y:\n   while b:\n    c()\n"
+INNER = "def run() -> None:\n    def inner():\n        print()\n\n    inner()\n"
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
 
 
@@ -37,13 +38,16 @@ def test_reports_new_problems(
 @pytest.mark.parametrize(
     "name, content",
     [
-        ("a.py", "def run():\n" + CALL * 10),
+        ("a.py", "def run() -> None:\n" + CALL * 10),
         ("a.rs", "fn run() {}\n"),
-        ("a.ts", "run();\n"),
+        ("a.ts", "console.log();\n"),
         ("a.json", '{\n  "a": 1\n}\n'),
         ("a.md", "# heading\n"),
         ("ignored.py", LONG),
-        ("old.py", "import a\n\n\n" + OLD.replace("size", "size, extra") + CALL),
+        (
+            "old.py",
+            "import json\n\n\n" + OLD.replace("size", "size, _extra: int") + CALL,
+        ),
         ("old.json", '{"a": {"b": 2}}\n'),
     ],
 )
@@ -61,3 +65,50 @@ def test_reports_missing_linters_without_blocking(repo: TemporaryRepo) -> None:
     result = repo.finish()
     assert result.returncode == 0
     assert "ruff could not run" in read_notice(result)
+
+
+@pytest.mark.parametrize(
+    "name, content, expected",
+    [
+        ("a.py", "def _add(a: int, b) -> int:\n    return a\n", "parameter `b`"),
+        ("a.py", "def _run():\n    print()\n", "private function `_run`"),
+        ("test_a.py", "def test_a():\n    print()\n", "public function `test_a`"),
+        ("a.py", INNER, "private function `inner`"),
+        ("a.ts", "const run = (a: number) => a;\nrun(1);\n", "Missing return type"),
+        ("a.ts", "export function run(a): void {}\n", "Missing argument type"),
+        ("a.ts", "export const a: any = 1;\n", "Unexpected `any`"),
+    ],
+)
+def test_requires_type_hints(
+    repo: TemporaryRepo, name: str, content: str, expected: str
+) -> None:
+    repo.write(name, content)
+    result = repo.finish()
+    assert result.returncode == 2
+    assert expected in result.stderr
+
+
+def test_accepts_untyped_callbacks_in_typescript(repo: TemporaryRepo) -> None:
+    repo.write("a.ts", "console.log([1, 2].map((n) => n * 2));\n")
+    assert_silent(repo.finish())
+
+
+def test_requires_type_hints_without_a_virtual_environment(repo: TemporaryRepo) -> None:
+    (repo.path / ".venv").unlink()
+    repo.write("a.py", "def run():\n    print()\n")
+    assert "public function `run`" in repo.finish().stderr
+
+
+def test_reports_only_a_parameter_added_to_an_old_function(repo: TemporaryRepo) -> None:
+    repo.write("old.py", OLD.replace("size", "size, extra"))
+    errors = repo.finish().stderr
+    assert "parameter `extra`" in errors
+    assert "parameter `size`" not in errors
+    assert "return type" not in errors
+
+
+def test_points_at_the_new_line_among_identical_problems(repo: TemporaryRepo) -> None:
+    repo.write("old.py", "def fresh(size) -> None:\n    print(size)\n\n\n" + OLD)
+    errors = repo.finish().stderr
+    assert "old.py:1:11: unannotated-parameter" in errors
+    assert "old.py:5" not in errors

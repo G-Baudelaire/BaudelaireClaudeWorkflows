@@ -2,7 +2,8 @@
 preview = true # too-many-nested-blocks is a preview rule
 
 [lint]
-select = ["PLR1702"]
+select = ["ANN", "PLR1702"]
+ignore = ["ANN401"] # basedpyright reports Any
 explicit-preview-rules = true
 
 [lint.pylint]

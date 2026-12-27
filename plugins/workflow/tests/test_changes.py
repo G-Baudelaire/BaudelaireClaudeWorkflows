@@ -7,7 +7,11 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 @pytest.mark.parametrize(
     "name, content, listed",
     [
-        ("a.ts", "// eslint-disable-next-line no-console\nrun();\n", "eslint-disable"),
+        (
+            "a.ts",
+            "// eslint-disable-next-line no-console\nconsole.log();\n",
+            "eslint-disable",
+        ),
         ("a.rs", "#![allow(dead_code)]\n", "#![allow(dead_code)]"),
         ("web/eslint.config.mjs", "b\n", "web/eslint.config.mjs"),
         (".gitleaksignore", "b\n", ".gitleaksignore"),

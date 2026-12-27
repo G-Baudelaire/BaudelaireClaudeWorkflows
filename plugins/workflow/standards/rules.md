@@ -8,3 +8,4 @@ Follow these rules in the code you write. If the team's rules conflict with them
 6. Squash a branch's commits when merging it into the main branch, not before.
 7. Do not write comments or docstrings.
 8. Keep functions to 10 lines or fewer.
+9. Prefer full imports from the repo root over relative ones.

@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import cast
 
 from plugins.workflow.tests.results import assert_silent, read_notice
-from plugins.workflow.tests.samples import LONG, LONG_TS
+from plugins.workflow.tests.samples import LONG, LONG_TS, NEW_TOKEN
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
@@ -57,7 +57,7 @@ def test_a_worktree_uses_the_main_checkouts_config(
 
 def test_checks_files_changed_outside_the_edit_tool(repo: TemporaryRepo) -> None:
     repo.write("a file.py", LONG)
-    repo.write("i.ts", "run();\n")
+    repo.write("i.ts", "console.log();\n")
     repo.write("[id].ts", LONG_TS)
     result = repo.finish()
     assert result.returncode == 2
@@ -142,3 +142,16 @@ def test_counts_again_after_a_new_message(repo: TemporaryRepo) -> None:
         assert repo.finish(stop_hook_active=continuing).returncode == 2
     paused = repo.finish(stop_hook_active=True).stdout
     assert "CFQ" in cast(dict[str, str], json.loads(paused))["stopReason"]
+
+
+def test_lists_my_problems_before_the_teams(repo: TemporaryRepo) -> None:
+    repo.configure("echo bad style; exit 1")
+    repo.write("a.py", 'size: int = "big"\n')
+    repo.write("a.ts", 'export const size: number = "big";\n')
+    repo.write("a.yaml", NEW_TOKEN)
+    errors = repo.finish().stderr
+    mine, _, team = errors.partition("bad style")
+    assert "a.py:1: " in mine
+    assert "a.ts:1: " in mine
+    assert "a.yaml: Remove this secret" in mine
+    assert "a." not in team

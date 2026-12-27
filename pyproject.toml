@@ -26,10 +26,11 @@ target-version = "py312"
 extend-select = ["SIM", "FURB", "RUF"]
 
 [tool.basedpyright]
-include = ["plugins/flash-cards/src", "plugins/flash-cards/tests"]
+include = ["plugins"]
 pythonVersion = "3.12"
 typeCheckingMode = "recommended"
 failOnWarnings = true
+allowedUntypedLibraries = ["onnxruntime", "tokenizers"]
 
 [[tool.basedpyright.executionEnvironments]]
 root = "plugins/flash-cards/tests"

@@ -5,7 +5,7 @@ import pytest
 from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
 
 
-@pytest.mark.parametrize("name", ["common.sh", "changes.sh"])
+@pytest.mark.parametrize("name", ["common.sh", "changes.sh", "problems.sh"])
 def test_loading_a_shared_file_has_no_effect(repo: TemporaryRepo, name: str) -> None:
     _ = repo.config.write_text("echo ran the config\n")
     folder = repo.path.resolve() / "old"

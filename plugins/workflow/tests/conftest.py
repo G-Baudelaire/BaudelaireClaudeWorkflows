@@ -18,6 +18,7 @@ def repo(tmp_path: Path, plugin_data: Path) -> TemporaryRepo:
     repo.write("old.env", OLD_TOKEN)
     repo.write("old/uv.lock", LOCK.format(version="2.10"))
     repo.write("untyped.py", UNTYPED.format(name="old"))
+    repo.write("tsconfig.json", "{}\n")
     repo.link_packages(plugin_data / "tools" / "python")
     repo.start_branch()
     return repo

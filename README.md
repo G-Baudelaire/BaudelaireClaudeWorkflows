@@ -53,11 +53,14 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 
 | When | What must pass |
 | --- | --- |
-| Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), no new type problems in Python (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks |
+| Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), type hints on every new Python and TypeScript function, no new type problems in either (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks |
 | Claude pushes | All of the above, no secrets in unpushed commits, and the team's full pipeline |
 
-- Problems already on the main branch are ignored by my linters.
-- Python types are checked with basedpyright, which needs the project's packages in `.venv`. It is left to the team if their quick checks already run it.
+- Problems already on the main branch are ignored by my checks, so old untyped functions can be edited without typing them.
+- My checks run first, then the team's, even when the team already checks types. Claude gets one list, with mine first.
+- Python types are checked with basedpyright, which needs the project's packages in `.venv`.
+- TypeScript is checked by its compiler in strict mode, using the nearest `tsconfig.json`. It needs the project's packages in `node_modules`, and skips files that the config leaves out.
+- When types can't be checked, Claude says so and carries on. Missing type hints are still reported.
 - Claude pauses after 3 attempts without progress.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
 - Setup allows file edits and the team's simple checks. My own Claude Code permission mode decides the rest.

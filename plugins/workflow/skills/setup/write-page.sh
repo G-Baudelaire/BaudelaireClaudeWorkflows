@@ -99,7 +99,7 @@ HTML
 print_finish_checks() {
   cat <<HTML
 <h2>1. When Claude finishes</h2>
-<p>Claude can't finish while these fail. It pauses for you after 3 attempts without progress, or 10 in total.
+<p>Your checks run first, then the team's, and Claude gets both lists together. It can't finish while any fail. It pauses for you after 3 attempts without progress, or 10 in total.
 When they pass, it lists any new suppressions and changed linter settings on your branch.</p>
 HTML
   print_my_finish_checks
@@ -111,7 +111,7 @@ HTML
 print_my_finish_checks() {
   cat <<HTML
 <h3>Your checks</h3>
-<ul><li>New problems in changed files: functions over 10 lines, deep nesting, comments, and JSON layout</li><li>New type problems in Python, including <code>Any</code>, unless the team's quick checks run basedpyright. Needs the project's packages in <code>.venv</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
+<ul><li>New problems in changed files: functions over 10 lines, deep nesting, comments, and JSON layout</li><li>Missing type hints on new Python and TypeScript functions</li><li>New type problems in Python and TypeScript, including <code>Any</code>, even when the team checks types too. Python needs the project's packages in <code>.venv</code>. TypeScript needs a <code>tsconfig.json</code> and packages in <code>node_modules</code></li><li>New secrets</li><li>New vulnerable dependencies</li></ul>
 HTML
 }
 
