@@ -22,8 +22,8 @@ grep -E "^($platform|any) " "$standards/tools/downloads.txt" | while read -r _ c
   echo "$checksum  $file" | shasum -a 256 -c - > /dev/null 2>&1 || curl -fsSL "$url" -o "$file"
   echo "$checksum  $file" | shasum -a 256 -c - > /dev/null
   case $url in
-    *.tar.gz) tar -xzf "$file" -C "$1" gitleaks && rm "$file" ;;
-    */osv-scanner_*) install -m 755 "$file" "$1/osv-scanner" && rm "$file" ;;
+    *.tar.gz) tar -xzf "$file" -C "$1" gitleaks; rm "$file" ;;
+    */osv-scanner_*) install -m 755 "$file" "$1/osv-scanner"; rm "$file" ;;
   esac
 done
 echo "$version" > "$1/version"

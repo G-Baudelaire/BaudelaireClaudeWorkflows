@@ -17,7 +17,7 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 ### 1. Run the finish checks and pin the fixed point
 
-Run `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-review.sh" "${CLAUDE_PLUGIN_DATA}"` with a 10-minute timeout. It prints the branch point, anything the finish checks found, any checks this branch silenced, and existing Python functions similar to the ones this branch adds or changes. Don't fix anything yet: every finding goes in the report, so that it is all fixed in one go. If it prints nothing, the checks are off or not set up here: say so in the report and carry on.
+Run `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-review.sh" "${CLAUDE_PLUGIN_DATA}"` with a 10-minute timeout. If the user gave a fixed point, add it as a second argument. If it times out, run it again: comparing functions is slow the first time in a large repo, and carries on where it stopped. If it still times out, say in the report that functions were not compared. It prints the branch point, anything the finish checks found, any checks this branch silenced, and existing Python functions similar to the ones this branch adds or changes. Don't fix anything yet: every finding goes in the report, so that it is all fixed in one go. If it prints nothing, the checks are off or not set up here: say so in the report and carry on.
 
 Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, use the branch point. If there isn't one, ask.
 
@@ -66,7 +66,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - Both diff commands and the commit list.
 - The suppressions and linter settings changes from step 1, asking whether each one is justified.
-- The similar functions from step 1, with this brief: "A high score only means that two functions look alike. For each pair, read both functions and decide whether it is a duplicate: one should replace the other, or both should share code. Report duplicates as Duplicated Code with the smallest fix, and list the other pairs with a reason of a few words each."
+- The similar functions from step 1, with the brief in `${CLAUDE_PLUGIN_ROOT}/standards/similar-functions.md`, pasted in full. Duplicates count as Duplicated Code.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
 - The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces."
 

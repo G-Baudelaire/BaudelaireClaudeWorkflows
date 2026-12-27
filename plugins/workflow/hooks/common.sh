@@ -23,7 +23,15 @@ run_team_checks() {
 find_similar() {
   tools=$CLAUDE_PLUGIN_DATA/tools
   "$tools/python/bin/python" -I "$hooks/find_similar.py" "$tools" "$private/functions.db" "$@" 2> "$work/similar" ||
-    echo "Similar functions: could not run. Try /workflow:setup. $(tail -n 1 "$work/similar")"
+    explain_failure "$(tail -n 1 "$work/similar")"
+}
+
+explain_failure() {
+  case $1 in
+    sqlite3.DatabaseError*) advice="Delete $private/functions.db, and the next run rebuilds it." ;;
+    *) advice="If the model is missing, run /workflow:setup. It does not work on Intel Macs." ;;
+  esac
+  printf 'Similar functions: could not run. %s\n%s\n' "$1" "$advice"
 }
 
 cd "$(field .cwd)" || exit 0

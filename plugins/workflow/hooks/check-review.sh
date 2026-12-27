@@ -14,4 +14,8 @@ else
 fi
 message=$(jq -r '.systemMessage // empty' "$work/result")
 printf '%s\n' "${message:-$(list_silenced)}"
-[ -z "$commit" ] || find_similar "$commit"
+if since=$(git merge-base "${2:-${commit:-$base}}" HEAD 2>&1); then
+  find_similar "$since"
+else
+  printf 'Similar functions: could not run. %s\n' "$since"
+fi

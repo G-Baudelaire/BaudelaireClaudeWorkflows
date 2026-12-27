@@ -43,6 +43,7 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 
 - A model that runs on this machine ([Jina v2 code](https://huggingface.co/jinaai/jina-embeddings-v2-base-code)) turns each function into a vector, so no code is sent anywhere to compare it.
 - Each function lists up to 3 others scoring at least 0.75. Both numbers are at the top of `plugins/workflow/hooks/find_similar.py`.
+- Only the first 1,024 tokens of a function are compared, which is far more than most have.
 - The model relies heavily on names, so a copy with everything renamed can be missed.
 - `test_...` functions are skipped, but test helpers are not.
 - Vectors are kept in `.claude.local/functions.db`. Delete it whenever you like, and the next run rebuilds it.

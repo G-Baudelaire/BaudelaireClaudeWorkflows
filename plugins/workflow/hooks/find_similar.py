@@ -5,9 +5,12 @@ import sqlite3
 import subprocess
 import sys
 import textwrap
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
+from importlib.util import decode_source
 from itertools import batched
+from operator import attrgetter
 from pathlib import Path
 
 import numpy as np
@@ -37,13 +40,14 @@ class Function:
         return self.path == other.path and not apart
 
 
-def main(tools, database, commit=None):
+def main(tools, database_path, commit=None):
     functions = list_functions()
     queries = find_new(functions, commit) if commit else functions
     pairs = []
     if queries:
         codes = sorted({each.code for each in functions}, key=len)
-        pairs = find_pairs(queries, functions, load_vectors(tools, database, codes))
+        vectors_by_code = load_vectors(tools, database_path, codes)
+        pairs = find_pairs(queries, functions, vectors_by_code)
     print(f"Similar functions: {len(pairs)} pairs, from {len(queries)} functions")
     for score, function, match in pairs:
         print(f"{score:.2f} {function} ~ {match}")
@@ -52,27 +56,35 @@ def main(tools, database, commit=None):
 def list_functions():
     options = ["--cached", "--others", "--exclude-standard"]
     paths = sorted(set(list_files("ls-files", *options)))
-    files = [path for path in paths if os.path.isfile(path)]
-    sources = [(path, Path(path).read_bytes()) for path in files]
-    return [each for source in sources for each in parse_functions(*source)]
+    files = [Path(path) for path in paths if not os.path.islink(path)]
+    return parse_all((str(file), file.read_bytes()) for file in files if file.is_file())
 
 
 def find_new(functions, commit):
     changed = list_files("diff", "--name-only", "--no-renames", commit)
     changed += list_files("ls-files", "--others", "--exclude-standard")
+    current = [each for each in functions if each.path in changed]
     old = list_old_functions(commit)
-    current = {(each.path, each.code) for each in functions if each.path in changed}
-    moved = {code for _, code in old - current}
-    new = {(path, code) for path, code in current - old if code not in moved}
-    return [each for each in functions if (each.path, each.code) in new]
+    added = subtract(current, old, attrgetter("path", "code"))
+    removed = subtract(old, current, attrgetter("path", "code"))
+    return subtract(added, removed, attrgetter("code"))
 
 
 def list_old_functions(commit):
     options = ["--name-only", "--no-renames", "--diff-filter=a", commit]
     paths = list_files("diff", *options)
-    sources = [(path, run_git("show", f"{commit}:{path}")) for path in paths]
-    functions = [each for source in sources for each in parse_functions(*source)]
-    return {(each.path, each.code) for each in functions}
+    return parse_all((path, run_git("show", f"{commit}:{path}")) for path in paths)
+
+
+def subtract(functions, others, get_key):
+    remaining = Counter(map(get_key, others))
+    kept = []
+    for function in functions:
+        if remaining[get_key(function)]:
+            remaining[get_key(function)] -= 1
+        else:
+            kept.append(function)
+    return kept
 
 
 def list_files(command, *options):
@@ -84,9 +96,13 @@ def run_git(*arguments):
     return subprocess.run(["git", *arguments], check=True, capture_output=True).stdout
 
 
+def parse_all(sources):
+    return [each for source in sources for each in parse_functions(*source)]
+
+
 def parse_functions(path, content):
     try:
-        source = content.decode()
+        source = decode_source(content)
         nodes = list(ast.walk(ast.parse(source)))
     except (SyntaxError, ValueError, RecursionError):
         return []
@@ -101,11 +117,11 @@ def create_function(path, source, node):
     return Function(path, node.name, node.lineno, node.end_lineno, code)
 
 
-def find_pairs(queries, functions, saved):
-    vectors = np.stack([saved[each.code] for each in functions])
+def find_pairs(queries, functions, vectors_by_code):
+    vectors = np.stack([vectors_by_code[each.code] for each in functions])
     pairs = {}
     for query in queries:
-        scores = vectors @ saved[query.code]
+        scores = vectors @ vectors_by_code[query.code]
         for score, match in find_matches(query, functions, scores):
             pairs.setdefault(frozenset((query, match)), (score, query, match))
     return sorted(pairs.values(), key=lambda pair: -pair[0])
@@ -117,10 +133,10 @@ def find_matches(query, functions, scores):
     return [(scores[index], functions[index]) for index in others[:MOST_MATCHES]]
 
 
-def load_vectors(tools, path, codes):
+def load_vectors(tools, database_path, codes):
     model = next(line for line in DOWNLOADS.open() if "/model.onnx" in line)
     keys = {code: create_key(model, code) for code in codes}
-    with closing(sqlite3.connect(path, autocommit=True)) as database:
+    with closing(sqlite3.connect(database_path, autocommit=True)) as database:
         database.execute("CREATE TABLE IF NOT EXISTS vectors (key PRIMARY KEY, vector)")
         saved = {key for (key,) in database.execute("SELECT key FROM vectors")}
         missing = [code for code in codes if keys[code] not in saved]
