@@ -81,6 +81,9 @@ class TemporaryRepo:
     def review(self, *since: str) -> CompletedProcess[str]:
         return self.report("check-review.sh", *since)
 
+    def check_merge(self, worktree: Path) -> CompletedProcess[str]:
+        return self.report("check-merge.sh", str(worktree))
+
     def find_similar(self) -> CompletedProcess[str]:
         return self.report("find-similar.sh")
 

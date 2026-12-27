@@ -112,6 +112,7 @@ print_finish_checks() {
 <p>Your checks run first, then the team's, and Claude gets both lists together. It can't finish while any fail. It pauses for you after 3 attempts without progress, or 10 in total.
 When they pass, it lists any new suppressions and changed linter settings on your branch.</p>
 <p>A subagent that changed code must pass the same checks in its own folder, including work it has committed. It stops at the same limits, and its work stays where it is. Subagents that changed nothing, such as reviewers, finish without checks.</p>
+<p>Before <code>/workflow:implement-spec</code> merges a ticket, the same checks run again in its worktree. Work that fails is not merged. One fresh subagent takes over in the same worktree, and if it also gets stuck, Claude asks you. Other tickets carry on. Checks that couldn't run don't stop a merge, but are listed in the final report.</p>
 HTML
   print_my_finish_checks
   echo "<h3>The team's quick checks (<code>quick_checks</code>)</h3>"

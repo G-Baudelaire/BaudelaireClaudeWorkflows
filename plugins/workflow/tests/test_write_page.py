@@ -62,3 +62,8 @@ def test_shows_the_install_command(repo: TemporaryRepo) -> None:
     text = Path(repo.write_page().stdout.strip()).read_text()
     install = text.split("<code>install_command</code>")[1]
     assert "<li><code>npm ci &amp;&amp; echo &lt;done&gt;</code></li>" in install
+
+
+def test_says_that_only_passing_work_is_merged(repo: TemporaryRepo) -> None:
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    assert "Work that fails is not merged" in text
