@@ -2,6 +2,7 @@
 name: implement-spec
 description: "Implement the result of /to-spec and /to-tickets in code."
 disable-model-invocation: true
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-merge.sh" *), EnterWorktree, ExitWorktree
 ---
 
 You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
@@ -34,12 +35,27 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
    When one reports a failed install, tell the user straight away and start no more until it is fixed, since every new worktree runs the same command.
 
-5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
+5. When an **implementer subagent** stops for any reason but a failed install, take its ticket through the **merge gate**. Run gates one ticket at a time, so that each is checked with everything merged before it:
+   - if the ticket's branch doesn't contain the integration branch tip, have a **merger subagent** merge the tip into it, in the ticket's worktree;
+   - run `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-merge.sh" "${CLAUDE_PLUGIN_DATA}" <worktree path>` yourself, with a 10-minute timeout. It reruns the finish checks on the ticket's committed work, and is quick when they have already passed;
+   - if it exits with 0, merge the ticket's branch into the integration branch with a **merger subagent**. Checks that could not run don't stop the merge: keep them for the final report;
+   - if it exits with anything else, or the implementer says the ticket is unfinished, the ticket is **stuck**. Leave its branch unmerged and follow [Stuck tickets](#stuck-tickets).
 
 6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
 
-7. Once all tickets are complete, call the Skill tool with `workflow:code-review`, by that full name, on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
+7. Once every ticket is merged, call the Skill tool with `workflow:code-review`, by that full name, on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**, in its own worktree, and take that work through the merge gate too.
 
-8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
+8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch. Either way, list in your final report every check that could not run, with its ticket and the reason.
 
-9. Clean up all **implementer subagent** worktrees.
+9. Clean up each **implementer subagent** worktree whose branch is merged, using `git worktree remove` without `--force`. Keep every worktree with unmerged or uncommitted work, and list its path in the report.
+
+## Stuck tickets
+
+Every stuck ticket gets one **takeover**, even when the failure looks impossible to fix: a fresh **implementer subagent** that carries on in the same worktree. Ask the user only after it.
+
+1. Call EnterWorktree with the ticket's worktree as `path`. A subagent starts in the folder you are in, and its finish checks run there. If that worktree is gone because the implementer changed nothing, start the takeover in a new worktree instead, as in step 4 above.
+2. Start the subagent in the background with no `isolation`. Point it to the ticket and the spec, and give it the output of the merge gate. It keeps the work already there, committed or not, fixes what fails, finishes the ticket, commits, and merges the integration branch tip. The packages are already installed.
+3. Call ExitWorktree with `action: "keep"` straight away. The subagent stays in the ticket's worktree.
+4. When it stops, run the merge gate again.
+
+If the ticket is still stuck after its takeover, tell the user straight away what still fails, the worktree's path and its branch, and ask what to do. Meanwhile, carry on with every ticket that it doesn't block. Tickets it blocks wait for the user's answer. When only stuck and blocked tickets are left, stop there, leave those tickets open, and report what was merged, what was not and which checks could not run.

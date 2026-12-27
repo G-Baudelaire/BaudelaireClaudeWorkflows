@@ -55,6 +55,7 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 | --- | --- |
 | Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), type hints on every new Python and TypeScript function, no new type problems in either (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks (`quick_checks`) |
 | A subagent that changed code finishes | The same, in the subagent's own folder and including work it has committed |
+| `/workflow:implement-spec` merges a ticket | The finish checks again, in the ticket's worktree, with everything committed |
 | Claude pushes | My checks above, no secrets in unpushed commits, then the team pipeline (`team_pipeline`). The quick checks run only when there is no team pipeline |
 
 - Problems already on the main branch are ignored by my checks, so old untyped functions can be edited without typing them.
@@ -68,6 +69,7 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 - Code that passed when Claude finished isn't checked again on a push, apart from secrets in commits and the team pipeline.
 - Pushes by subagents and from worktrees are checked in the same way. Your own pushes from a terminal are not checked.
 - Claude pauses after 3 attempts without progress, or 10 in total. A subagent stops at the same limits, and its work stays where it is.
+- `/workflow:implement-spec` doesn't merge work that fails. One fresh subagent takes over the ticket in the same worktree, and if that gets stuck too, Claude asks you. Tickets that it doesn't block carry on, and unmerged worktrees are kept. Checks that couldn't run don't stop a merge, but are listed in the final report.
 - Subagents that changed nothing, such as reviewers, finish without checks. The code is compared with how it was when the subagent started, so edits made by others in the same folder count too.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
 - Setup allows file edits, the team's simple checks and a simple install command. My own Claude Code permission mode decides the rest.
