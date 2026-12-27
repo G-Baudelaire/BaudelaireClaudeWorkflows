@@ -67,7 +67,16 @@ def test_reports_missing_linters_without_blocking(repo: TemporaryRepo) -> None:
     repo.write("a.py", LONG)
     result = repo.lint("a.py")
     assert result.stdout == ""
-    assert "ruff could not run" in result.stderr
+    assert "ruff could not run: " in result.stderr
+    assert "No such file" in result.stderr
+
+
+def test_says_why_the_json_formatter_could_not_run(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
+    repo.write("a.json", "{}\n")
+    errors = repo.lint("a.json").stderr
+    assert "biome could not run: " in errors
+    assert "No such file" in errors
 
 
 @pytest.mark.parametrize(

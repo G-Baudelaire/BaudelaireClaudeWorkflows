@@ -19,7 +19,7 @@ main() {
 
 find_checker() {
   checker=$CLAUDE_PLUGIN_DATA/tools/node_modules/.bin/basedpyright
-  [ -x "$checker" ] || { echo "basedpyright could not run" >&2; return 1; }
+  [ -x "$checker" ] || { echo "basedpyright could not run: it is not installed. Run /workflow:setup" >&2; return 1; }
 }
 
 find_packages() {
@@ -27,21 +27,15 @@ find_packages() {
   [ -n "$python" ] || { echo "basedpyright needs a .venv with the project's packages" >&2; return 1; }
 }
 
-find_python() {
-  for folder in .venv venv; do
-    [ ! -x "$folder/bin/python" ] || { echo "$(pwd -P)/$folder/bin/python"; return; }
-  done
-}
-
 check_types() {
   write_checker_config "$@" > "$work/config.json"
-  "$checker" --project "$work/config.json" --pythonpath "$python" --outputjson 2>/dev/null > "$work/report" || [ $? = 1 ] || fail
+  "$checker" --project "$work/config.json" --pythonpath "$python" --outputjson 2> "$work/errors" > "$work/report" || [ $? = 1 ] || fail
   jq -e .generalDiagnostics "$work/report" > /dev/null 2>&1 || fail
   list_problems "$1/" | describe_problems | add_code "$1"
 }
 
 fail() {
-  echo "basedpyright could not run" >&2
+  explain_not_run basedpyright < "$work/errors"
   exit 1
 }
 

@@ -21,9 +21,7 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 def test_saves_nothing_without_a_temporary_folder(
     repo: TemporaryRepo, tmp_path: Path
 ) -> None:
-    _ = (tmp_path / "mktemp").write_text("#!/bin/sh\nexit 1\n")
-    (tmp_path / "mktemp").chmod(0o755)
-    repo.env["PATH"] = f"{tmp_path}:{repo.env['PATH']}"
+    repo.replace_program("mktemp", tmp_path)
     repo.configure("exit 1")
     repo.write("a.md", "a\n")
     assert repo.finish().returncode == 1

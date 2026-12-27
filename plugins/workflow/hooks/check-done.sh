@@ -14,6 +14,7 @@ main() {
   make_work_folder || exit 1
   needs_checks || exit 0
   run_checks
+  ! is_pushing || block_on_skipped
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi
 }
 
@@ -53,11 +54,16 @@ check_rust() {
 }
 
 list_rust_workspaces() {
-  for file in $(printf '%s\n' "$changed" | grep '\.rs$'); do
-    manifest=$(cd "$(dirname "$file")" && cargo locate-project --workspace --message-format=plain 2>/dev/null) || continue
-    dirname "$manifest"
+  for folder in $(printf '%s\n' "$changed" | grep '\.rs$' | sed 's|^|./|; s|[^/]*$||' | sort -u); do
+    if manifest=$(cd "$folder" && cargo locate-project --workspace --message-format=plain 2> "$work/errors"); then
+      dirname "$manifest"
+    else
+      is_outside_a_package || explain_not_run "cargo clippy in $folder" < "$work/errors"
+    fi
   done | sort -u
 }
+
+is_outside_a_package() { grep -q 'could not find `Cargo.toml`' "$work/errors"; }
 
 check_python_types() {
   files=$(printf '%s\n' "$changed" | grep -E '\.pyi?$') || return
@@ -81,8 +87,7 @@ report_failures() {
 
 may_continue() {
   failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
-  event=$(read_field .hook_event_name)
-  [ "$event" = PreToolUse ] || [ "$event" = Review ] || "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)"
+  is_pushing || [ "$(read_field .hook_event_name)" = Review ] || "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)"
 }
 
 report_success() {

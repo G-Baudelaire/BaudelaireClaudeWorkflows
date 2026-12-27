@@ -1,7 +1,11 @@
 find_changes() {
-  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD 2>/dev/null)
+  find_branch_point
   changed=$(list_changed "${commit:-HEAD}")
   export changed
+}
+
+find_branch_point() {
+  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD 2>/dev/null)
 }
 
 list_changed() {

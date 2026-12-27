@@ -1,4 +1,5 @@
 #!/bin/sh
+. "$(dirname "$0")/common.sh"
 standards=$(cd "$(dirname "$0")/../standards" && pwd)
 python_tools=$CLAUDE_PLUGIN_DATA/tools/python/bin
 node_tools=$CLAUDE_PLUGIN_DATA/tools/node_modules/.bin
@@ -26,16 +27,17 @@ check_python() {
 
 run() {
   output=$("$@" 2>/dev/null) && return
-  printf '%s\n' "$output" | grep -E ':[0-9]+:[0-9]+:' || fail "$1"
+  printf '%s\n' "$output" | grep -E ':[0-9]+:[0-9]+:' || fail "$@"
 }
 
 fail() {
-  echo "$(basename "$1") could not run" >&2
+  "$@" 2>&1 | explain_not_run "$(basename "$1")"
   exit 1
 }
 
 find_comments() {
-  output=$("$python_tools/uncomment" scan --config="$standards/uncomment.toml" "$1" 2>/dev/null) || fail uncomment
+  set -- "$python_tools/uncomment" scan --config="$standards/uncomment.toml" "$1"
+  output=$("$@" 2>/dev/null) || fail "$@"
   printf '%s' "$output" | jq -r 'select(.verdict == "remove" or .reason == "keep_marker")
     | "\(.path):\(.line): Remove this comment: \(.text | split("\n")[0])"'
 }
@@ -45,11 +47,12 @@ check_typescript() {
 }
 
 check_json() {
-  "$node_tools/biome" format --config-path="$standards/json" "$1" >/dev/null 2>&1
+  set -- "$node_tools/biome" format --config-path="$standards/json" "$1"
+  "$@" >/dev/null 2>&1
   case $? in
     0) ;;
-    1) echo "$1:1: Put every key and list item on its own line, indented by 2 spaces" ;;
-    *) fail biome ;;
+    1) echo "$file:1: Put every key and list item on its own line, indented by 2 spaces" ;;
+    *) fail "$@" ;;
   esac
 }
 

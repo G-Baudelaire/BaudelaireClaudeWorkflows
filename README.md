@@ -54,14 +54,17 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 | When | What must pass |
 | --- | --- |
 | Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), type hints on every new Python and TypeScript function, no new type problems in either (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks (`quick_checks`) |
-| Claude pushes | All of the above, no secrets in unpushed commits, and the team pipeline (`team_pipeline`) |
+| Claude pushes | My checks above, no secrets in unpushed commits, then the team pipeline (`team_pipeline`). The quick checks run only when there is no team pipeline |
 
 - Problems already on the main branch are ignored by my checks, so old untyped functions can be edited without typing them.
 - `quick_checks` and `team_pipeline` are set in `.claude.local/checks.sh`, and each holds one or more commands, one per line. They used to be called `checks` and `push_checks`. A config with an old name gives a notice when Claude finishes changing code, and blocks its pushes until you run `/workflow:setup`, which moves the commands over.
 - My checks run first, then the team's, even when the team already checks types. Claude gets one list, with mine first.
 - Python types are checked with basedpyright, which needs the project's packages in `.venv`.
 - TypeScript is checked by its compiler in strict mode, using the nearest `tsconfig.json`. It needs the project's packages in `node_modules`, and skips files that the config leaves out.
-- When types can't be checked, Claude says so and carries on. Missing type hints are still reported.
+- A check that can't run, such as a missing tool or a Python repo without a `.venv`, is only a notice when Claude finishes, but it blocks a push. Both say which check and why. Setup warns about missing packages. TypeScript files that the config leaves out don't block a push.
+- Missing type hints are reported even when types can't be checked.
+- Code that passed when Claude finished isn't checked again on a push, apart from secrets in commits and the team pipeline.
+- Pushes by subagents and from worktrees are checked in the same way. Your own pushes from a terminal are not checked.
 - Claude pauses after 3 attempts without progress.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.
 - Setup allows file edits and the team's simple checks. My own Claude Code permission mode decides the rest.
