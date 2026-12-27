@@ -30,6 +30,9 @@ class TemporaryRepo:
         commands = f"quick_checks='{lines}'\nteam_pipeline='{team_pipeline}'"
         _ = self.config.write_text(f"base=main\n{commands}\n")
 
+    def configure_install(self, command: str) -> None:
+        _ = self.config.write_text(f"base=main\ninstall_command='{command}'\n")
+
     def configure_old_name(self, setting: str = "checks='true'") -> None:
         _ = self.config.write_text(f"base=main\n{setting}\n")
 
@@ -177,6 +180,11 @@ class TemporaryRepo:
     def find_commit(self, name: str) -> str:
         command = [f"{GIT_FOLDER}/git", "rev-parse", name]
         return subprocess.check_output(command, cwd=self.path, text=True).strip()
+
+    def count_worktrees(self) -> int:
+        command = [f"{GIT_FOLDER}/git", "worktree", "list"]
+        listed = subprocess.check_output(command, cwd=self.path, text=True)
+        return len(listed.splitlines())
 
     def list_untracked(self) -> str:
         command = [f"{GIT_FOLDER}/git", "status", "--short"]

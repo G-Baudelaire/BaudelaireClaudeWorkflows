@@ -42,3 +42,34 @@ def test_tries_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> 
     result = repo.try_checks()
     assert result.returncode == 1
     assert "run /workflow:setup" in result.stderr
+
+
+def test_tries_the_install_in_a_new_worktree(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure_install("cat old.py && pwd && touch ignored.py && exit 1")
+    output = repo.try_checks().stdout
+    assert "In a new worktree:\nFAILED in " in output
+    assert f"    {repo.config.parent.resolve()}/worktree." in output
+    assert not (repo.path / "ignored.py").exists()
+
+
+def test_removes_the_worktree_after_trying_the_install(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure_install("touch new.txt")
+    assert "PASSED in " in repo.try_checks().stdout
+    assert repo.count_worktrees() == 1
+    assert [path.name for path in repo.config.parent.iterdir()] == ["checks.sh"]
+
+
+def test_says_when_the_install_changes_files(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure_install("echo >> old.py")
+    output = repo.try_checks().stdout
+    assert "STOPPED: that command changed files:\n M old.py" in output
+    assert repo.list_untracked() == ""
+
+
+def test_installs_nothing_when_the_setting_is_left_out(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.env["install_command"] = "echo inherited"
+    assert repo.try_checks().stdout == ""
