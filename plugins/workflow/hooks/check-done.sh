@@ -43,8 +43,8 @@ run_my_checks() {
 '
   set -f
   check_code >> "$work/failed" 2>> "$work/skipped"
-  "$hooks/new-security-problems.sh" "$commit" $changed > "$work/security" 2>> "$work/skipped"
-  cat "$work/failed" "$work/security" | wc -l > "$work/counts"
+  "$hooks/new-security-problems.sh" "$commit" $changed >> "$work/failed" 2>> "$work/skipped"
+  wc -l < "$work/failed" > "$work/counts"
   unset IFS
 }
 
@@ -52,6 +52,7 @@ check_code() {
   "$hooks/new-problems.sh" "$base" $changed
   check_rust
   check_python_types
+  check_typescript_types
 }
 
 check_rust() {
@@ -70,14 +71,17 @@ list_rust_workspaces() {
 }
 
 check_python_types() {
-  case ${checks:-} in *basedpyright*) return ;; esac
   files=$(printf '%s\n' "$changed" | grep -E '\.pyi?$') || return
   "$hooks/new-type-problems.sh" "$commit" $files
 }
 
+check_typescript_types() {
+  files=$(printf '%s\n' "$changed" | grep -E '\.[cm]?tsx?$') || return
+  "$hooks/new-typescript-problems.sh" "$commit" $files
+}
+
 run_quick_checks() {
   if only_tests_are_uncommitted; then code=; else run_team_checks "${checks:-}"; fi
-  cat "$work/security" >> "$work/failed"
 }
 
 only_tests_are_uncommitted() {

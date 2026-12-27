@@ -99,7 +99,8 @@ class TemporaryRepo:
         _ = path.write_text(content)
 
     def link_packages(self, folder: Path) -> None:
-        self.write(".gitignore", "ignored.py\n.venv\n")
+        self.write(".gitignore", "ignored.py\n.venv\nnode_modules\n")
+        (self.path / "node_modules").mkdir()
         (self.path / ".venv").symlink_to(folder)
 
     def start_branch(self) -> None:

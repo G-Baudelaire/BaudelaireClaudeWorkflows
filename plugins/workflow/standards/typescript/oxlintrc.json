@@ -1,4 +1,7 @@
 {
+  "plugins": [
+    "typescript"
+  ],
   "categories": {
     "correctness": "off"
   },
@@ -14,7 +17,10 @@
     "max-depth": [
       "error",
       2
-    ]
+    ],
+    "typescript/explicit-function-return-type": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    "typescript/no-explicit-any": "error"
   },
   "overrides": [
     {

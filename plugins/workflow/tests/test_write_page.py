@@ -27,3 +27,10 @@ def test_suggests_files_not_banned_yet(repo: TemporaryRepo) -> None:
     assert "Read(/config/a.key)" in suggested
     assert "Read(/.env)" not in suggested
     assert "Read(/.env)" in text
+
+
+def test_says_that_types_are_always_checked(repo: TemporaryRepo) -> None:
+    repo.configure("basedpyright")
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    assert "Missing type hints on new Python and TypeScript functions" in text
+    assert "even when the team checks types too" in text

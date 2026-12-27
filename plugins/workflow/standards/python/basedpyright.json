@@ -2,5 +2,6 @@
   "typeCheckingMode": "recommended",
   "enableTypeIgnoreComments": true,
   "reportUnnecessaryTypeIgnoreComment": false,
-  "reportUnusedImport": false
+  "reportUnusedImport": false,
+  "reportImplicitRelativeImport": false
 }

@@ -3,6 +3,7 @@ set -eu
 hooks=$(cd "$(dirname "$0")" && pwd)
 standards=$(cd "$hooks/../standards" && pwd)
 . "$hooks/common.sh"
+. "$hooks/problems.sh"
 
 main() {
   commit=$1
@@ -33,17 +34,10 @@ find_python() {
 }
 
 check_types() {
-  read_lines "$@" > "$work/lines.json"
   write_checker_config "$@" > "$work/config.json"
   "$checker" --project "$work/config.json" --pythonpath "$python" --outputjson 2>/dev/null > "$work/report" || [ $? = 1 ] ||
     { echo "basedpyright could not run" >&2; exit 1; }
-  list_problems "$1/"
-}
-
-read_lines() {
-  folder=$1
-  shift
-  for file; do jq -Rn --arg file "$file" '{($file): [inputs]}' < "$folder/$file"; done | jq -s add
+  list_problems "$1/" | describe_problems | add_code "$1"
 }
 
 write_checker_config() {
@@ -53,27 +47,17 @@ write_checker_config() {
 }
 
 list_problems() {
-  jq --arg folder "$1" --slurpfile lines "$work/lines.json" '[.generalDiagnostics[] | select(.severity == "error" or .severity == "warning")
-    | {line: (.range.start.line + 1), text: "\(.message | split("\n")[0]) (\(.rule // "syntax"))", file: (.file | ltrimstr($folder))}
-    | . + {code: $lines[0][.file][.line - 1]}]' "$work/report"
+  jq --arg folder "$1" '[.generalDiagnostics[] | select(.severity == "error" or .severity == "warning")
+    | {line: (.range.start.line + 1), text: "\(.message | split("\n")[0]) (\(.rule // "syntax"))", file: (.file | ltrimstr($folder))}]' "$work/report"
 }
 
 check_old_types() {
-  mkdir "$work/old"
-  git archive "$commit" | tar -x -C "$work/old"
+  copy_old_code "$commit"
   for file; do
     shift
     [ ! -f "$work/old/$file" ] || set -- "$@" "$file"
   done
   if [ $# = 0 ]; then echo "[]"; else check_types "$work/old" "$@"; fi
-}
-
-list_new_problems() {
-  jq -r --slurpfile old "$work/old.json" '
-    def key: "\(.file): \(.text)";
-    ($old[0] | group_by(key) | map({key: (.[0] | key), value: length}) | from_entries) as $known
-    | group_by(key) | map(sort_by(. as $new | any($old[0][]; key == ($new | key) and .code == $new.code) | not) | .[($known[.[0] | key] // 0):][]) | sort_by(.file, .line)[]
-    | "\(.file):\(.line): \(.text)"' "$work/new.json"
 }
 
 main "$@"
