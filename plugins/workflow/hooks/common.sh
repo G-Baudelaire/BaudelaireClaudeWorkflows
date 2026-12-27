@@ -36,6 +36,12 @@ run_team_checks() {
   done
 }
 
+find_similar() {
+  tools=$CLAUDE_PLUGIN_DATA/tools
+  "$tools/python/bin/python" -I "$hooks/find_similar.py" "$tools" "$private/functions.db" "$@" 2> "$work/similar" ||
+    explain_failure "$(tail -n 1 "$work/similar")"
+}
+
 record_failure() {
   printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
   printf '%s\n' "$output" | count_failures >> "$work/counts"
@@ -43,12 +49,6 @@ record_failure() {
 
 count_failures() {
   grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
-}
-
-find_similar() {
-  tools=$CLAUDE_PLUGIN_DATA/tools
-  "$tools/python/bin/python" -I "$hooks/find_similar.py" "$tools" "$private/functions.db" "$@" 2> "$work/similar" ||
-    explain_failure "$(tail -n 1 "$work/similar")"
 }
 
 explain_failure() {

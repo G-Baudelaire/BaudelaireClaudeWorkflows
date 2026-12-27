@@ -7,7 +7,7 @@ main() {
   read_event
   enter_event_folder && load_config && enter_repo || exit 0
   is_push || exit 0
-  ! includes_commit || exit 2
+  ! includes_commit || reject_commit
   run_finish_checks || exit 2
   make_work_folder || exit 1
   find_committed_secrets > "$work/failed"
@@ -21,9 +21,11 @@ is_push() {
   printf '%s\n' "$command" | grep -qE "$push"
 }
 
-includes_commit() {
-  printf '%s\n' "$command" | grep -qE 'git .*commit' || return
+includes_commit() { printf '%s\n' "$command" | grep -qE 'git .*commit'; }
+
+reject_commit() {
   echo "Commit first, then push in a separate command, so the checks can see the commit." >&2
+  exit 2
 }
 
 run_finish_checks() { printf '%s' "$input" | sh "$hooks/check-done.sh" > /dev/null; }

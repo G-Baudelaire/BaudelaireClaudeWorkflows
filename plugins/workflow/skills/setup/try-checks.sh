@@ -8,7 +8,7 @@ main() {
   trap 'rm -f "$output"' EXIT
   require_no_changes
   require_base_branch
-  find_changes
+  find_last_changes
   try_checks
 }
 
@@ -30,7 +30,7 @@ require_base_branch() {
   exit 1
 }
 
-find_changes() {
+find_last_changes() {
   changed=$(git -c core.quotepath=off show -m --first-parent --name-only --format= --diff-filter=d HEAD)
   export changed
 }

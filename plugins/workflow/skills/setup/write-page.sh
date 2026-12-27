@@ -11,6 +11,8 @@ main() {
   echo "$folder/workflow.html"
 }
 
+escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+
 print_page() {
   print_head
   print_introduction
@@ -113,6 +115,13 @@ print_my_finish_checks() {
 HTML
 }
 
+list_commands() { list "$1" "<code>" "</code>"; }
+
+list() {
+  [ -n "$1" ] || { echo "<p>None</p>"; return; }
+  printf '<ul>%s</ul>\n' "$(printf '%s\n' "$1" | grep . | escape | sed "s|.*|<li>$2&$3</li>|")"
+}
+
 print_push_checks() {
   cat <<HTML
 <h2>2. Before Claude pushes</h2>
@@ -141,6 +150,8 @@ $(list_commands "$(list_rules ask)")
 HTML
 }
 
+list_rules() { jq -r ".permissions.$1 // [] | .[]" "$checkout/.claude/settings.local.json" 2>/dev/null || true; }
+
 print_banned() {
   cat <<HTML
 <h2>Files Claude can't read</h2>
@@ -150,6 +161,12 @@ $(list_commands "$(suggest_bans)")
 <p>To ban one, add it to <code>permissions.deny</code> in <code>.claude/settings.local.json</code>, or ask Claude to.</p>
 
 HTML
+}
+
+suggest_bans() {
+  printf '%s\n' "${secret_files:-}" | sed '/./!d; s|.*|Read(/&)|' | while IFS= read -r rule; do
+    list_rules deny | grep -qxF "$rule" || echo "$rule"
+  done
 }
 
 print_left_out() {
@@ -206,23 +223,6 @@ print_change_list() {
 <li>Edit the permissions: <code>.claude/settings.local.json</code></li>
 </ul>
 HTML
-}
-
-list_commands() { list "$1" "<code>" "</code>"; }
-
-list() {
-  [ -n "$1" ] || { echo "<p>None</p>"; return; }
-  printf '<ul>%s</ul>\n' "$(printf '%s\n' "$1" | grep . | escape | sed "s|.*|<li>$2&$3</li>|")"
-}
-
-escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
-
-list_rules() { jq -r ".permissions.$1 // [] | .[]" "$checkout/.claude/settings.local.json" 2>/dev/null || true; }
-
-suggest_bans() {
-  printf '%s\n' "${secret_files:-}" | sed '/./!d; s|.*|Read(/&)|' | while IFS= read -r rule; do
-    list_rules deny | grep -qxF "$rule" || echo "$rule"
-  done
 }
 
 main
