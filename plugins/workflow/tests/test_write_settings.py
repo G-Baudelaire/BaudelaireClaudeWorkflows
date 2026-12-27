@@ -55,7 +55,7 @@ def test_leaves_broken_settings_alone(repo: TemporaryRepo) -> None:
 
 
 def test_writes_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
-    _ = repo.config.write_text("base=main\npush_checks='make ci'\n")
+    repo.configure_old_name()
     result = repo.write_settings()
     assert result.returncode == 1
     assert "run /workflow:setup" in result.stderr

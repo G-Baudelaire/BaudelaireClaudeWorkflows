@@ -4,7 +4,7 @@ set -u
 
 main() {
   cd "$(git rev-parse --show-toplevel)" || exit 1
-  load_current_config || exit 1
+  require_current_config || exit 1
   output=$(mktemp)
   trap 'rm -f "$output"' EXIT
   require_no_changes

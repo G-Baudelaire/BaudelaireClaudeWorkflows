@@ -4,7 +4,7 @@ set -eu
 standards=$(cd "$(dirname "$0")/../../standards" && pwd)
 
 main() {
-  load_current_config || exit 1
+  require_current_config || exit 1
   checkout=$(dirname "$private")
   repo=$(basename "$checkout" | escape)
   print_page > "$private/workflow.html"

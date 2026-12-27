@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
+from plugins.workflow.tests.temporary_repo import HOOKS, SETUP, TemporaryRepo
 
 SHARED = ["changes", "common", "problems", "saved-result", "team-checks"]
 
@@ -29,3 +29,11 @@ def test_a_worktree_uses_the_main_checkouts_config(
     repo.path = tmp_path / "ticket"
     repo.write("a.md", "a\n")
     assert "from main" in repo.run_quick_checks().stderr
+
+
+@pytest.mark.parametrize("script", ["try-checks", "write-page", "write-settings"])
+def test_setup_scripts_need_a_config(repo: TemporaryRepo, script: str) -> None:
+    repo.config.unlink()
+    result = repo.run("sh", SETUP / f"{script}.sh")
+    assert result.returncode == 1
+    assert "There is no .claude.local/checks.sh" in result.stderr

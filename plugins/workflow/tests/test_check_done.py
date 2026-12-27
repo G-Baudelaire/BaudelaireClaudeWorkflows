@@ -149,10 +149,20 @@ def test_pauses_without_progress(repo: TemporaryRepo) -> None:
 def test_gives_a_notice_every_time_about_an_old_name(
     repo: TemporaryRepo, setting: str
 ) -> None:
-    _ = repo.config.write_text(f"base=main\n{setting}\n")
+    repo.configure_old_name(setting)
     repo.write("tests/a.md", "a\n")
     assert repo.save_unless_passed()
     for _ in range(2):
         result = repo.finish()
         assert result.returncode == 0
         assert "run /workflow:setup" in read_notice(result)
+
+
+def test_mentions_an_old_name_when_checks_fail(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
+    repo.configure_old_name("quick_checks='echo bad style; exit 1'\nchecks=''")
+    repo.write("a.md", "a\n")
+    results = [repo.finish(stop_hook_active=each) for each in (False, True, True)]
+    assert [result.returncode for result in results] == [2, 2, 0]
+    assert "run /workflow:setup" in results[0].stderr
+    assert "run /workflow:setup" in results[-1].stdout

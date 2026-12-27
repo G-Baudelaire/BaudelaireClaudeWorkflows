@@ -37,7 +37,7 @@ def test_says_that_types_are_always_checked(repo: TemporaryRepo) -> None:
 
 
 def test_writes_no_page_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
-    _ = repo.config.write_text("base=main\nchecks='true'\n")
+    repo.configure_old_name()
     result = repo.write_page()
     assert result.returncode == 1
     assert "run /workflow:setup" in result.stderr

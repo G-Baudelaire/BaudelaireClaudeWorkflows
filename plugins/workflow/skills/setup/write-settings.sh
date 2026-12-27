@@ -8,7 +8,7 @@ main() {
   enter_main_checkout
   create_folders
   hide .claude.local/
-  load_current_config || exit 1
+  require_current_config || exit 1
   require_untracked_settings
   hide "$settings"
   update_settings

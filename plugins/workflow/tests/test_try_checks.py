@@ -38,7 +38,7 @@ def test_tries_nothing_with_uncommitted_changes(repo: TemporaryRepo) -> None:
 
 def test_tries_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
     repo.git("checkout", "-q", "main")
-    _ = repo.config.write_text("base=main\nchecks='true'\n")
+    repo.configure_old_name()
     result = repo.try_checks()
     assert result.returncode == 1
     assert "run /workflow:setup" in result.stderr

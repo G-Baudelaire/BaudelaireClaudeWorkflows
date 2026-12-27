@@ -30,6 +30,9 @@ class TemporaryRepo:
         commands = f"quick_checks='{lines}'\nteam_pipeline='{team_pipeline}'"
         _ = self.config.write_text(f"base=main\n{commands}\n")
 
+    def configure_old_name(self, setting: str = "checks='true'") -> None:
+        _ = self.config.write_text(f"base=main\n{setting}\n")
+
     def remove_tools(self) -> None:
         self.env["CLAUDE_PLUGIN_DATA"] = str(self.path / "missing")
 

@@ -14,4 +14,9 @@ READ_DECK = READ.format(name="read_deck", path="path", file="file")
 LOAD_DECK = READ.format(name="load_deck", path="deck_path", file="handle")
 ADD = "def add(a, b):\n    return a + b\n"
 
-OLD_SETTINGS = ["checks='make lint'", "push_checks='make ci'", "push_checks=''"]
+OLD_SETTINGS = [
+    "checks='make lint'",
+    "push_checks='make ci'",
+    "push_checks=''",
+    "checks=make lint",
+]

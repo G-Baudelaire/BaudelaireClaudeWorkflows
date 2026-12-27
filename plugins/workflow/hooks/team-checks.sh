@@ -1,5 +1,4 @@
 run_quick_checks() {
-  ! uses_old_names || explain_old_names >> "$work/skipped"
   if only_tests_are_uncommitted; then forget_result; else run_team_checks "${quick_checks:-}"; fi
 }
 

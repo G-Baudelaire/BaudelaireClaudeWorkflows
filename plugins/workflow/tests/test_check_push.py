@@ -76,12 +76,13 @@ def test_reports_missing_tools_without_blocking(repo: TemporaryRepo) -> None:
 
 @pytest.mark.parametrize("setting", OLD_SETTINGS)
 def test_is_blocked_by_an_old_name(repo: TemporaryRepo, setting: str) -> None:
-    _ = repo.config.write_text(f"base=main\n{setting}\n")
+    repo.configure_old_name(setting)
     result = repo.push("git push")
     assert result.returncode == 2
     assert "run /workflow:setup" in result.stderr
 
 
-def test_ignores_old_names_set_outside_the_config(repo: TemporaryRepo) -> None:
-    repo.env["checks"] = "make lint"
+@pytest.mark.parametrize("name", ["checks", "team_pipeline"])
+def test_ignores_settings_outside_the_config(repo: TemporaryRepo, name: str) -> None:
+    repo.env[name] = "exit 1"
     assert_silent(repo.push("git push"))
