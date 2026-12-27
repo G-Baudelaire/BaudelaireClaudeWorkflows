@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 
 const SHELLS = ["bash", "dash", "sh", "zsh"];
-const PREFIX = /^(!|\{|command|do|elif|else|env|exec|if|nohup|sudo|then|time|until|while|-.*|\w+=[^]*)$/;
+const PREFIX =
+  /^(!|\{|command|do|elif|else|env|exec|if|nice|nohup|sudo|then|time|timeout|until|while|-.*|[\d.]+[smhd]?|\w+=[^]*)$/;
+const MOVES_HEAD = /^(am|checkout|cherry-pick|commit|merge|pull|rebase|reset|revert|switch)$/;
 const PLAIN_TEXT = [/([^\s;&|()<>"'\\`$]+)/y, /'([^']*)'/y, /\\\n()/y, /\\([^]?)/y];
 const QUOTED_TEXT = [/([^"\\`$]+)/y, /\\\n()/y, /\\(["\\`$])/y, /(\\)/y];
 const KNOWN_OUTPUT = {
@@ -18,9 +20,9 @@ function main() {
   const { cwd, tool_input: input } = JSON.parse(readFileSync(0, "utf8"));
   const commands = readScript(createReader(input.command), cwd);
   const earlier = commands.slice(0, commands.findLastIndex(sendsCode) + 1);
-  const switches = earlier.filter(({ name }) => ["checkout", "commit", "switch"].includes(name));
+  const moves = earlier.filter(({ name }) => MOVES_HEAD.test(name));
   const pushes = commands.filter(sendsCode);
-  const facts = [...switches.map(({ name }) => ["after", name]), ...pushes.flatMap(describePush)];
+  const facts = [...moves.map(({ name }) => ["after", name]), ...pushes.flatMap(describePush)];
   facts.forEach(([kind, value]) => console.log(`${kind}\t${value.replaceAll("\n", " ")}`));
 }
 
@@ -46,6 +48,7 @@ function readToken(reader, script) {
   if (take(reader, /([^\S\n]|\\\n|#.*)+/y)) return;
   if (take(reader, /<<-?(?!<)[ \t]*/y)) readHeredocName(reader, script);
   else if (take(reader, /\d*(&>>?|[<>]+[&|]?)[ \t]*/y)) readWord(reader, script);
+  else if (take(reader, /\w+\+?=\(/y)) readArray(reader, script);
   else if (take(reader, /\(/y)) script.commands.push(...readScript(reader, script.folder, /\)/y));
   else if (take(reader, /\n/y)) endLine(reader, script);
   else if (take(reader, /[;&|)]/y)) endCommand(script);
@@ -85,12 +88,31 @@ function takeText(reader, patterns) {
 }
 
 function readSubstitution(reader, script) {
+  return readBackticks(reader, script) ?? readParentheses(reader, script);
+}
+
+function readBackticks(reader, script) {
+  const text = take(reader, /`((?:[^`\\]|\\[^])*)`/y)?.[1];
+  if (text === undefined) return undefined;
+  const inner = createReader(text.replace(/\\([`\\$])/g, "$1"));
+  script.commands.push(...readScript(inner, script.folder));
+  return KNOWN_OUTPUT[text.trim()] ?? `\`${text}\``;
+}
+
+function readParentheses(reader, script) {
   const start = reader.position;
   const opening = take(reader, /\$\(|`|\$/y)?.[0];
-  if (!opening || opening === "$") return opening;
-  script.commands.push(...readScript(reader, script.folder, opening === "`" ? /`/y : /\)/y));
+  if (opening !== "$(") return opening;
+  script.commands.push(...readScript(reader, script.folder, /\)/y));
   const text = reader.text.slice(start, reader.position);
-  return KNOWN_OUTPUT[text.slice(opening.length, -1).trim()] ?? text;
+  return KNOWN_OUTPUT[text.slice(2, -1).trim()] ?? text;
+}
+
+function readArray(reader, script) {
+  const array = { ...script, words: [] };
+  while (reader.position < reader.text.length && !take(reader, /\s*\)/y)) {
+    if (!take(reader, /\s+/y)) readToken(reader, array);
+  }
 }
 
 function endLine(reader, script) {
@@ -111,7 +133,7 @@ function skipHeredoc(reader, name) {
 
 function endCommand(script) {
   const words = script.words.splice(0);
-  const start = words.findIndex((word) => !PREFIX.test(word));
+  const start = words.findIndex((word, index) => !PREFIX.test(word) && words[index - 1] !== "-u");
   if (start < 0) return;
   const [program, ...rest] = words.slice(start);
   if (["cd", "pushd"].includes(program)) script.folder = enter(script.folder, findFolder(rest));

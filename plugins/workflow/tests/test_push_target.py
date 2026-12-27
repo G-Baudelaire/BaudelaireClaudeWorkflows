@@ -17,11 +17,15 @@ def pushing_repo(
     repo.start_branch()
     repo.git("branch", "fix-commit-hook")
     (folder / "a b").symlink_to(repo.path)
-    ticket = repo.add_worktree(folder / "ticket")
+    add_ticket(repo, folder / "ticket")
+    return repo
+
+
+def add_ticket(repo: TemporaryRepo, path: Path) -> None:
+    ticket = repo.add_worktree(path)
     ticket.write("b.md", "b\n")
     ticket.commit()
     repo.git("tag", "ticket-tag", "ticket")
-    return repo
 
 
 @pytest.mark.parametrize(
@@ -52,6 +56,16 @@ def pushing_repo(
         "for i in 1 2; do git push && break; done",
         "x=$(git push 2>&1)",
         'echo "$(git push)" `git status`',
+        'echo "`date`" && git push',
+        'echo "built on `date +%F`"; git push -u origin HEAD',
+        "x=`git push 2>&1`",
+        "echo `echo \\`git push\\``",
+        "timeout 60 git push",
+        "nice git push",
+        "nice -n 5 git push",
+        "env -u X CI=1 git push",
+        "sudo -u me git push",
+        "arr=(a b); git push",
         "# don't wait\ngit push",
         "git \\\n  push",
         "cat <<EOF\ntext\nEOF\ngit push",
@@ -73,6 +87,10 @@ def test_checks_a_push_of_this_checkout(
         "# git push",
         'git commit -m "check before git push"',
         'git commit -m "first; git push later"',
+        'git commit -m "on `date`" -m "first; git push --all"',
+        "echo 'an unclosed ` before git push'",
+        "arr=(git push --all)",
+        "arr+=(\n  git push\n  --all\n)",
         "git commit -m 'first\ngit push\n'",
         COMMIT.format(message='Say when "git push" isn\'t safe\n\ngit push'),
         "cat > notes.sh <<'EOF'\ngit push\nEOF",
@@ -141,6 +159,13 @@ def test_refuses_a_push_of_other_commits(
         "git -c user.name=t commit -m x; git push",
         "git switch ticket && git push",
         "git push && git checkout ticket && git push",
+        "git merge ticket && git push",
+        "git pull --rebase && git push",
+        "git rebase main && git push",
+        "git cherry-pick ticket && git push",
+        "git revert HEAD; git push",
+        "git reset --hard ticket; git push",
+        "git am a.patch && git push",
     ],
 )
 def test_must_be_separate_from_what_changes_the_commit(

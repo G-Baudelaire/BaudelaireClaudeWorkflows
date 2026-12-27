@@ -182,7 +182,7 @@ HTML
 
 print_push_target() {
   cat <<HTML
-<p>Only the commit checked out in the folder where Claude works is checked, so Claude can push only that commit. It must commit everything first, in a separate command. It is told to push another branch from that branch's own worktree. Deleting a remote branch sends no code, so it isn't checked.</p>
+<p>Only the commit checked out in the folder where Claude works is checked, so Claude can push only that commit. It must commit everything first, in a separate command, and the same goes for a merge, pull, rebase or reset. It is told to push another branch from that branch's own worktree. Deleting a remote branch sends no code, so it isn't checked.</p>
 HTML
 }
 

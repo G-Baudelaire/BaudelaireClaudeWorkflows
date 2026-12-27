@@ -915,7 +915,7 @@
           "row": 2,
           "kind": "question",
           "title": "Can the push be checked?",
-          "runs": "Everything must be committed, in an earlier command, because the checks read the files in the folder. Claude can push only the commit checked out in the folder it works in, not another worktree or branch. The config must have no mistakes or old setting names, and the branch must share a commit with the base branch.",
+          "runs": "Everything must be committed, in an earlier command, because the checks read the files in the folder. A merge, pull, rebase or reset must also come in an earlier command. Claude can push only the commit checked out in the folder it works in, not another worktree or branch. The config must have no mistakes or old setting names, and the branch must share a commit with the base branch.",
           "fails": "The push is blocked before any check runs.",
           "next": [
             {

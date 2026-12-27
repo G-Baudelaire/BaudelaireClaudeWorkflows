@@ -6,8 +6,16 @@ find_pushes() {
 }
 
 reject_unreadable() {
+  looks_like_push || exit 0
   load_config || exit 0
   reject "The checks could not run: this command mentions a push, and $1 could not read it. Get \`$1 --version\` to work, or ask the user to, then try again."
+}
+
+looks_like_push() {
+  before='"command" *: *"(([^"\\]|\\.)*([^"\\[:alnum:]_.-]|\\.))?'
+  value='(\\"[^"]*"|[^ ;&|"])+'
+  with_value='(-[Cc]|--(attr-source|config-env|git-dir|namespace|work-tree))'
+  printf '%s' "$input" | LC_ALL=C grep -qE "${before}git( +$with_value +$value| +-$value)* +push([^[:alnum:]_-]|\$)"
 }
 
 reject() {

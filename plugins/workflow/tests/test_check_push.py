@@ -216,11 +216,56 @@ def test_is_blocked_when_the_command_cannot_be_read(
     assert f"Get `{program} --version` to work" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git add a\ngit push",
+        "cd web && /usr/bin/git push origin",
+        'git --no-pager -C "/a b" -c user.name=t push',
+    ],
+)
+def test_is_blocked_when_a_longer_push_cannot_be_read(
+    repo: TemporaryRepo, tmp_path: Path, command: str
+) -> None:
+    repo.replace_program("node", tmp_path)
+    assert "Get `node --version` to work" in repo.push(command).stderr
+
+
+@pytest.mark.parametrize("program", ["jq", "node"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status",
+        "git stash push -m wip",
+        "git --no-pager stash push",
+        "echo push",
+        "docker push x/y",
+        'git commit -m "add the push hook"',
+    ],
+)
 def test_leaves_other_commands_alone_when_nothing_can_be_read(
+    repo: TemporaryRepo, tmp_path: Path, program: str, command: str
+) -> None:
+    repo.replace_program(program, tmp_path)
+    assert_silent(repo.push(command))
+
+
+def test_looks_only_at_the_command_when_nothing_can_be_read(
     repo: TemporaryRepo, tmp_path: Path
 ) -> None:
     repo.replace_program("jq", tmp_path)
-    assert_silent(repo.push("git status"))
+    details = {"command": "ls", "description": "Look before git push"}
+    event = {"hook_event_name": "PreToolUse", "tool_input": details}
+    assert_silent(repo.send("check-push.sh", event))
+
+
+def test_ignores_the_name_of_the_folder_when_nothing_can_be_read(
+    repo: TemporaryRepo, tmp_path: Path
+) -> None:
+    repo.write("git push/a.md", "a\n")
+    repo.replace_program("jq", tmp_path)
+    event = {"cwd": f"{repo.path}/git push", "tool_input": {"command": "ls"}}
+    assert_silent(repo.send("check-push.sh", event))
 
 
 def test_leaves_other_repos_alone_when_nothing_can_be_read(
