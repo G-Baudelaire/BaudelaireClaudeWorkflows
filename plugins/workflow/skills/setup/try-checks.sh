@@ -10,6 +10,7 @@ main() {
   require_no_changes
   require_base_branch
   find_last_changes
+  [ -z "${install_command:-}" ] || try_install
   try_checks
 }
 
@@ -32,12 +33,34 @@ find_last_changes() {
   export changed
 }
 
+try_install() {
+  worktree=$(mktemp -d "$private/worktree.XXXXXX") || exit 1
+  trap 'remove_worktree; rm -f "$output"' EXIT
+  trap 'exit 1' HUP INT TERM
+  git worktree add -q --detach "$worktree" || exit 1
+  echo "In a new worktree:"
+  (cd "$worktree" || exit 1; check=$install_command; try_check; report_edits)
+  remove_worktree
+}
+
+remove_worktree() {
+  [ -d "$worktree" ] || return 0
+  git worktree remove --force "$worktree" 2> /dev/null || rm -rf "$worktree"
+  git worktree prune
+}
+
 try_checks() {
   printf '%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" | awk 'NF && !seen[$0]++' | while IFS= read -r check; do
     try_check
-    edited=$(git status --porcelain)
-    [ -z "$edited" ] || { printf 'STOPPED: that command changed files:\n%s\n' "$edited"; break; }
+    report_edits || break
   done
+}
+
+report_edits() {
+  edited=$(git status --porcelain)
+  [ -n "$edited" ] || return 0
+  printf 'STOPPED: that command changed files:\n%s\n' "$edited"
+  return 1
 }
 
 try_check() {
