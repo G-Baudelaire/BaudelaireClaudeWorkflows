@@ -18,6 +18,40 @@ def test_stops_when_a_check_edits_files(repo: TemporaryRepo) -> None:
     assert "echo next" not in output
 
 
+def test_warns_that_python_changes_cannot_be_pushed(repo: TemporaryRepo) -> None:
+    (repo.path / ".venv").unlink()
+    output = repo.try_checks().stdout
+    assert "Claude won't be able to push Python changes: there is no .venv" in output
+    assert "TypeScript" not in output
+
+
+def test_warns_when_typescript_packages_are_missing(repo: TemporaryRepo) -> None:
+    repo.write("a.ts", "console.log();\n")
+    repo.commit()
+    (repo.path / "node_modules").rmdir()
+    output = repo.try_checks().stdout
+    assert "push TypeScript changes: there is no node_modules" in output
+    assert "Python" not in output
+
+
+def test_warns_when_typescript_has_no_config(repo: TemporaryRepo) -> None:
+    repo.write("web/a.ts", "console.log();\n")
+    (repo.path / "tsconfig.json").unlink()
+    repo.commit()
+    output = repo.try_checks().stdout
+    assert "push TypeScript changes: there is no tsconfig.json" in output
+
+
+def test_accepts_typescript_packages_beside_a_nested_config(
+    repo: TemporaryRepo,
+) -> None:
+    repo.write("web/a.ts", "console.log();\n")
+    repo.write("web/tsconfig.json", "{}\n")
+    repo.commit()
+    _ = (repo.path / "node_modules").rename(repo.path / "web" / "node_modules")
+    assert "TypeScript" not in repo.try_checks().stdout
+
+
 def test_tries_nothing_on_another_branch(repo: TemporaryRepo) -> None:
     repo.configure("true")
     repo.write("a.md", "a\n")

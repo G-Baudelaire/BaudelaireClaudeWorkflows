@@ -110,7 +110,7 @@ print_finish_checks() {
   cat <<HTML
 <h2>1. When Claude or a subagent finishes</h2>
 <p>Your checks run first, then the team's, and Claude gets both lists together. It can't finish while any fail. It pauses for you after 3 attempts without progress, or 10 in total.
-When they pass, it lists any new suppressions and changed linter settings on your branch.</p>
+When they pass, it lists any new suppressions and changed linter settings on your branch. A check that can't run is only a notice here, but it blocks a push.</p>
 <p>A subagent that changed code must pass the same checks in its own folder, including work it has committed. It stops at the same limits, and its work stays where it is. Subagents that changed nothing, such as reviewers, finish without checks.</p>
 <p>Before <code>/workflow:implement-spec</code> merges a ticket, the same checks run again in its worktree. Work that fails is not merged. One fresh subagent takes over in the same worktree, and if it also gets stuck, Claude asks you. Other tickets carry on. Checks that couldn't run don't stop a merge, but are listed in the final report.</p>
 HTML
@@ -137,11 +137,12 @@ list() {
 print_push_checks() {
   cat <<HTML
 <h2>2. Before Claude pushes</h2>
-<p>The push is blocked while these fail.</p>
+<p>The push is blocked while any of these fail or can't run, and Claude is told which and why. This is the same in a worktree, and for a subagent.</p>
 <h3>Your checks</h3>
-<ul><li>Secrets in any commit not pushed yet</li></ul>
+<ul><li>Everything under "Your checks" above, unless this code already passed when Claude finished</li><li>Secrets in any commit not pushed yet</li></ul>
 <h3>The team pipeline (<code>team_pipeline</code>)</h3>
 $(list_commands "${team_pipeline:-}")
+<p>The team's quick checks run here only when there is no team pipeline, so that nothing runs twice.</p>
 
 HTML
 }

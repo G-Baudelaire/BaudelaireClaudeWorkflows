@@ -4,6 +4,8 @@ read_event() { input=$(cat); }
 
 read_field() { printf '%s' "$input" | jq -r "$1 // empty"; }
 
+is_pushing() { [ "$(read_field .hook_event_name)" = PreToolUse ]; }
+
 enter_event_folder() { cd "$(read_field .cwd)"; }
 
 load_config() {
@@ -39,6 +41,23 @@ make_work_folder() {
   trap 'rm -rf "$work"' EXIT
   work=$(cd "$work" && pwd -P)
 }
+
+find_python() {
+  for folder in .venv venv; do
+    [ ! -x "$folder/bin/python" ] || { echo "$(pwd -P)/$folder/bin/python"; return; }
+  done
+}
+
+explain_not_run() {
+  colours=$(printf '\033')'\[[0-9;]*m'
+  reason=$(sed "s/$colours//g" | awk '
+    tolower($0) ~ /error|fatal|failed|not found|no such/ { print; found = 1; exit }
+    NF { last = $0 }
+    END { if (!found) print last }')
+  echo "$1 could not run${reason:+: $reason}" >&2
+}
+
+block_on_skipped() { grep -v '^TypeScript skipped ' "$work/skipped" >> "$work/failed"; }
 
 find_similar() {
   tools=$CLAUDE_PLUGIN_DATA/tools

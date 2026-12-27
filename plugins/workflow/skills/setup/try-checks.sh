@@ -7,11 +7,36 @@ main() {
   require_current_config || exit 1
   output=$(mktemp)
   trap 'rm -f "$output"' EXIT
+  warn_about_python
+  warn_about_typescript
   require_no_changes
   require_base_branch
   find_last_changes
   [ -z "${install_command:-}" ] || try_install
   try_checks
+}
+
+warn_about_python() {
+  [ -z "$(git ls-files '*.py' '*.pyi')" ] || [ -n "$(find_python)" ] ||
+    warn Python "there is no .venv with the project's packages"
+}
+
+warn() { echo "WARNING: Claude won't be able to push $1 changes: $2"; }
+
+warn_about_typescript() {
+  [ -n "$(git ls-files '*.ts' '*.tsx' '*.mts' '*.cts')" ] || return 0
+  configs=$(git ls-files ':(glob)**/tsconfig.json')
+  if [ -z "$configs" ]; then
+    warn TypeScript "there is no tsconfig.json"
+  elif ! has_node_modules; then
+    warn TypeScript "there is no node_modules with the project's packages"
+  fi
+}
+
+has_node_modules() {
+  [ -d node_modules ] || printf '%s\n' "$configs" | while IFS= read -r file; do
+    [ ! -d "$(dirname "$file")/node_modules" ] || echo found
+  done | grep -q found
 }
 
 require_no_changes() {

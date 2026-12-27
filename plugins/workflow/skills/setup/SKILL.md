@@ -89,11 +89,11 @@ Run `sh "${CLAUDE_SKILL_DIR}/try-checks.sh"` in the background, since it can tak
 - The install took over 30 seconds: run the script again, since the first run may have been downloading packages. If it is still over 30, tell the user it is slow and that every ticket in `/workflow:implement-spec` will wait that long.
 - The install `FAILED`, `COULD NOT RUN` or `STOPPED`: show the user why, and agree a command that works and leaves tracked files alone, or leave the setting out. Its edits went with the worktree. The points below are about the checks.
 - `Not tried`: ask the user to check out the base branch with no uncommitted changes, or to skip this step. Never switch branches, stash or commit for them.
-- `COULD NOT RUN`, or a failure caused by missing dependencies: tell the user which command installs them. Do not install anything yourself.
+- `COULD NOT RUN`, or a failure caused by missing dependencies: tell the user which command installs them, and that you can't push until every command in `team_pipeline`, or in `quick_checks` when there is no `team_pipeline`, can run. Do not install anything yourself.
 - `FAILED`, for the team's single pipeline command: list its separate commands in `team_pipeline` instead, and try them, so that only the failing ones are left out.
 - `FAILED`, for any other command: the check would stop you from ever finishing. Recommend moving it to `left_out` as `command: already fails on main`. Do not fix the code.
 - `STOPPED`: the command edits files. Show which ones, let the user decide what to do with the edits, and find a form that only reports.
-- No `.venv` in a Python repo, or no `tsconfig.json` or `node_modules` in a TypeScript one: tell the user that their own type checks will be skipped until it has them.
+- `WARNING`: the user's own type checks can't run in this repo. Tell the user what is missing, and that until it is there, the check is skipped when you finish and you can't push changes in that language.
 - Slow commands in `quick_checks`: suggest keeping them only in `team_pipeline`.
 
 Show the results, agree any changes to the config, and save them.

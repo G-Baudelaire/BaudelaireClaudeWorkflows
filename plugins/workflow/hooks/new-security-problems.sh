@@ -28,18 +28,18 @@ list_new_problems() {
 }
 
 find_secrets() {
-  "$tools/gitleaks" dir . --no-banner --redact --exit-code 0 --report-format json --report-path - 2>/dev/null > "$work/report" ||
-    { echo "gitleaks could not run" >&2; return; }
+  "$tools/gitleaks" dir . --no-banner --redact --exit-code 0 --report-format json --report-path - 2> "$work/errors" > "$work/report" ||
+    { explain_not_run gitleaks < "$work/errors"; return; }
   jq -r '.[] | "\(.File): Remove this secret: \(.RuleID)"' "$work/report" | sort
 }
 
 find_vulnerabilities() {
   set -- --recursive --no-resolve --offline-vulnerabilities --download-offline-databases --format json
   [ ! -f osv-scanner.toml ] || set -- "$@" --config osv-scanner.toml
-  "$tools/osv-scanner" scan source "$@" . 2>/dev/null > "$work/report" || case $? in
+  "$tools/osv-scanner" scan source "$@" . 2> "$work/errors" > "$work/report" || case $? in
     1) ;;
     128) return ;;
-    *) echo "osv-scanner could not run" >&2; return ;;
+    *) explain_not_run osv-scanner < "$work/errors"; return ;;
   esac
   jq -r --arg folder "$(pwd -P)/" '.results[] | (.source.path | ltrimstr($folder)) as $file | .packages[]
     | "\($file): Vulnerable dependency: \(.package.name) \(.groups[].ids[0])"' "$work/report" | sort

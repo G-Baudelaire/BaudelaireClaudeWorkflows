@@ -49,6 +49,15 @@ def test_writes_no_page_when_the_config_uses_an_old_name(repo: TemporaryRepo) ->
     assert not (repo.config.parent / "workflow.html").exists()
 
 
+def test_says_what_runs_and_what_blocks_a_push(repo: TemporaryRepo) -> None:
+    repo.configure("make lint", team_pipeline="make ci")
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    finish, _, push = text.partition("Before Claude pushes")
+    assert "can't run" in finish
+    assert "blocked while any of these fail or can't run" in push
+    assert "only when there is no team pipeline" in push
+
+
 def test_names_both_settings(repo: TemporaryRepo) -> None:
     repo.configure("make lint", team_pipeline="make ci")
     text = Path(repo.write_page().stdout.strip()).read_text()

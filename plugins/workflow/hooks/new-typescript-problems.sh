@@ -10,7 +10,7 @@ main() {
   make_work_folder
   list_changed_files > "$work/changed"
   copy_old_files "$commit" < "$work/changed"
-  check_types "$(pwd -P)" "$@" || { echo "TypeScript could not run" >&2; exit 0; }
+  check_types "$(pwd -P)" "$@" || { explain_not_run TypeScript < "$work/errors"; exit 0; }
   cat "$work/errors" >&2
   read_problems current . > "$work/new.json"
   read_problems old "$work/old" > "$work/old.json"
