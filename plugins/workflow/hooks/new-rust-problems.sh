@@ -28,8 +28,8 @@ find_problems() {
 
 run_clippy() {
   (cd "$1" && CLIPPY_CONF_DIR="$standards/rust" cargo clippy --quiet --workspace --all-targets --message-format=json -- \
-    --cap-lints=warn -A clippy::all -W clippy::too_many_lines -W clippy::excessive_nesting) > "$work/output" 2>/dev/null ||
-    { echo "cargo clippy could not run in $workspace" >&2; exit 1; }
+    --cap-lints=warn -A clippy::all -W clippy::too_many_lines -W clippy::excessive_nesting) > "$work/output" 2> "$work/errors" ||
+    { explain_not_run "cargo clippy in $workspace" < "$work/errors"; exit 1; }
 }
 
 list_problems() {

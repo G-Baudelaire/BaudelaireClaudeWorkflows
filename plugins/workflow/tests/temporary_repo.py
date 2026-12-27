@@ -39,6 +39,11 @@ class TemporaryRepo:
     def remove_tools(self) -> None:
         self.env["CLAUDE_PLUGIN_DATA"] = str(self.path / "missing")
 
+    def replace_program(self, name: str, folder: Path) -> None:
+        _ = (folder / name).write_text("#!/bin/sh\nexit 1\n")
+        (folder / name).chmod(0o755)
+        self.env["PATH"] = f"{folder}:{self.env['PATH']}"
+
     def finish(self, **details: object) -> CompletedProcess[str]:
         return self.send("check-done.sh", details)
 
@@ -62,9 +67,9 @@ class TemporaryRepo:
     def start(self, event: str) -> CompletedProcess[str]:
         return self.send("load-rules.sh", {"hook_event_name": event})
 
-    def push(self, command: str) -> CompletedProcess[str]:
+    def push(self, command: str, **agent: str) -> CompletedProcess[str]:
         details = {"tool_name": "Bash", "tool_input": {"command": command}}
-        event = {"hook_event_name": "PreToolUse", **details}
+        event = {"hook_event_name": "PreToolUse", **details, **agent}
         return self.send("check-push.sh", event)
 
     def send(self, script: str, details: Mapping[str, object]) -> CompletedProcess[str]:
@@ -173,6 +178,10 @@ class TemporaryRepo:
         self.git("checkout", "-q", "-b", "feature")
         self.write(".git/info/exclude", "/.claude.local/\n")
         self.write(".claude.local/checks.sh", "base=main\n")
+
+    def add_worktree(self, path: Path) -> "TemporaryRepo":
+        self.git("worktree", "add", "-q", "-b", path.name, str(path))
+        return TemporaryRepo(path, Path(self.env["CLAUDE_PLUGIN_DATA"]))
 
     def add_to_main(self, name: str, content: str) -> None:
         self.write(name, content)

@@ -5,7 +5,7 @@ from typing import cast
 
 import pytest
 
-from plugins.workflow.tests.results import assert_silent
+from plugins.workflow.tests.results import assert_silent, read_notice
 from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
 
 
@@ -76,6 +76,18 @@ def test_compares_each_subagent_with_its_own_start(failing_repo: TemporaryRepo) 
     failing_repo.start_subagent("reviewer")
     assert_silent(failing_repo.finish_subagent("reviewer"))
     assert failing_repo.finish_subagent("writer").returncode == 2
+
+
+def test_blocks_only_the_push_when_a_check_cannot_run(repo: TemporaryRepo) -> None:
+    (repo.path / ".venv").unlink()
+    repo.start_subagent()
+    repo.write("a.py", "a = 1\n")
+    push = repo.push("git push", agent_id="a")
+    assert push.returncode == 2
+    assert "basedpyright needs a .venv" in push.stderr
+    result = repo.finish_subagent()
+    assert result.returncode == 0
+    assert "basedpyright needs a .venv" in read_notice(result)
 
 
 def test_lets_a_subagent_finish_on_a_failing_test(repo: TemporaryRepo) -> None:
