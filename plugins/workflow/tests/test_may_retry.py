@@ -1,0 +1,23 @@
+from collections.abc import Sequence
+
+import pytest
+from temporary_repo import TemporaryRepo
+
+
+@pytest.mark.parametrize(
+    "failures, retried",
+    [
+        ([5, 5, 5], [True, True, False]),
+        ([5, 4, 4, 4], [True, True, True, False]),
+        ([5, 3, 4, 3], [True, True, True, False]),
+        (range(20, 10, -1), [True] * 9 + [False]),
+    ],
+)
+def test_retries_until_progress_stops(
+    repo: TemporaryRepo, failures: Sequence[int], retried: list[bool]
+) -> None:
+    results = [
+        repo.may_retry(failing, continuing=number > 0)
+        for number, failing in enumerate(failures)
+    ]
+    assert results == retried

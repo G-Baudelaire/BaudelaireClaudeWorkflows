@@ -9,7 +9,14 @@
 members = ["plugins/flash-cards"]
 
 [dependency-groups]
-dev = ["basedpyright>=1.40.3", "pytest>=8", "ruff>=0.17"]
+dev = [
+    "basedpyright>=1.40.3",
+    "numpy>=2.5.4",
+    "onnxruntime>=1.31.0",
+    "pytest>=8",
+    "ruff>=0.17",
+    "tokenizers==0.23.3",
+]
 
 [tool.ruff]
 line-length = 88
@@ -32,3 +39,4 @@ root = "plugins/flash-cards/src"
 
 [tool.pytest.ini_options]
 testpaths = ["plugins/flash-cards/tests"]
+pythonpath = ["plugins/workflow/hooks"]

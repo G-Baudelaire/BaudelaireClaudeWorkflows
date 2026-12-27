@@ -1,0 +1,54 @@
+from temporary_repo import TemporaryRepo
+
+EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
+ALLOWED = ["Edit(/**)", "Skill(workflow:code-review)"]
+
+
+def test_keeps_existing_settings(repo: TemporaryRepo) -> None:
+    settings = repo.write_settings_over({"model": "opus", "permissions": EXISTING})
+    assert settings["model"] == "opus"
+    assert settings["permissions"]["deny"] == ["Read(/.env)"]
+    assert settings["permissions"]["allow"] == ["Bash(ls *)", *ALLOWED]
+
+
+def test_allows_only_simple_team_checks(repo: TemporaryRepo) -> None:
+    repo.configure("make lint", "jest $changed", "a && b", push_checks="make lint")
+    settings = repo.write_settings_over(repo.write_settings_over({}))
+    allowed = [*ALLOWED, "Bash(make lint)", "Bash(jest *)"]
+    assert settings["permissions"]["allow"] == allowed
+    assert settings["permissions"]["ask"] == ["Edit(/.claude.local/checks.sh)"]
+    assert list(settings["permissions"]) == ["allow", "ask"]
+    assert settings["attribution"]["commit"] == ""
+    assert "settings" not in repo.list_untracked()
+
+
+def test_hides_the_private_folder_once(repo: TemporaryRepo) -> None:
+    repo.write(".git/info/exclude", "")
+    _ = repo.write_settings()
+    _ = repo.write_settings()
+    exclude = (repo.path / ".git" / "info" / "exclude").read_text()
+    assert exclude.count("/.claude.local/\n") == 1
+    assert ".claude.local" not in repo.list_untracked()
+
+
+def test_hides_the_private_folder_when_the_team_tracks_settings(
+    repo: TemporaryRepo,
+) -> None:
+    repo.write(".git/info/exclude", "")
+    repo.write(".claude/settings.local.json", "{}")
+    repo.git("add", "-f", ".claude")
+    _ = repo.write_settings()
+    assert ".claude.local" not in repo.list_untracked()
+
+
+def test_leaves_tracked_settings_alone(repo: TemporaryRepo) -> None:
+    repo.write(".claude/settings.local.json", "{}")
+    repo.git("add", "-f", ".claude")
+    assert "the team tracks" in repo.write_settings().stdout
+    assert repo.settings.read_text() == "{}"
+
+
+def test_leaves_broken_settings_alone(repo: TemporaryRepo) -> None:
+    repo.write(".claude/settings.local.json", "{broken")
+    assert repo.write_settings().returncode != 0
+    assert repo.settings.read_text() == "{broken"

@@ -1,0 +1,36 @@
+from temporary_repo import TemporaryRepo
+
+
+def test_tries_each_check_once(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure("true", "echo bad; exit 1", "no-such-tool", push_checks="true")
+    output = repo.try_checks().stdout
+    assert output.count("PASSED") == 1
+    assert "s: echo bad; exit 1\n    bad\n" in output
+    assert "COULD NOT RUN" in output
+
+
+def test_stops_when_a_check_edits_files(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure('test -n "$changed" && echo >> old.py', "echo next")
+    output = repo.try_checks().stdout
+    assert "STOPPED: that command changed files:\n M old.py" in output
+    assert "echo next" not in output
+
+
+def test_tries_nothing_on_another_branch(repo: TemporaryRepo) -> None:
+    repo.configure("true")
+    repo.write("a.md", "a\n")
+    repo.commit()
+    result = repo.try_checks()
+    assert result.returncode == 1
+    assert result.stdout == "Not tried: main is not checked out.\n"
+
+
+def test_tries_nothing_with_uncommitted_changes(repo: TemporaryRepo) -> None:
+    repo.configure("true")
+    repo.git("checkout", "-q", "main")
+    repo.write("a.md", "a\n")
+    result = repo.try_checks()
+    assert result.returncode == 1
+    assert result.stdout == "Not tried: there are uncommitted changes.\n"

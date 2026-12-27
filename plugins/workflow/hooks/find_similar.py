@@ -8,6 +8,7 @@ import textwrap
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
+from functools import cache
 from importlib.util import decode_source
 from itertools import batched
 from operator import attrgetter
@@ -40,17 +41,26 @@ class Function:
         return self.path == other.path and not apart
 
 
+type Pair = tuple[float, Function, Function]
+
+
 def main(tools, database_path, commit=None):
-    functions = list_functions()
-    queries = find_new(functions, commit) if commit else functions
-    pairs = []
-    if queries:
-        codes = sorted({each.code for each in functions}, key=len)
-        vectors_by_code = load_vectors(tools, database_path, codes)
-        pairs = find_pairs(queries, functions, vectors_by_code)
+    queries, pairs = search(tools, database_path, commit)
     print(f"Similar functions: {len(pairs)} pairs, from {len(queries)} functions")
     for score, function, match in pairs:
         print(f"{score:.2f} {function} ~ {match}")
+
+
+def search(
+    tools: str | Path, database_path: str | Path, commit: str | None = None
+) -> tuple[list[Function], list[Pair]]:
+    functions = list_functions()
+    queries = find_new(functions, commit) if commit else functions
+    if not queries:
+        return [], []
+    codes = sorted({each.code for each in functions}, key=len)
+    vectors_by_code = load_vectors(tools, database_path, codes)
+    return queries, find_pairs(queries, functions, vectors_by_code)
 
 
 def list_functions():
@@ -153,13 +163,19 @@ def create_key(model, code):
 def create_vectors(tools, codes):
     if not codes:
         return
+    session, tokenizer = load_model(tools)
+    for batch in batched(codes, BATCH_SIZE):
+        rows = run_model(session, tokenizer.encode_batch(list(batch)))
+        yield from zip(batch, (row.tobytes() for row in rows))
+
+
+@cache
+def load_model(tools):
     session = InferenceSession(f"{tools}/model.onnx")
     tokenizer = Tokenizer.from_file(f"{tools}/tokenizer.json")
     tokenizer.enable_truncation(MOST_TOKENS)
     tokenizer.enable_padding()
-    for batch in batched(codes, BATCH_SIZE):
-        rows = run_model(session, tokenizer.encode_batch(list(batch)))
-        yield from zip(batch, (row.tobytes() for row in rows))
+    return session, tokenizer
 
 
 def run_model(session, encodings):
