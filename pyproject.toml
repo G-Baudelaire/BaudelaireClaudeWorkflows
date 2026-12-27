@@ -39,4 +39,4 @@ root = "plugins/flash-cards/src"
 
 [tool.pytest.ini_options]
 testpaths = ["plugins/flash-cards/tests"]
-pythonpath = ["plugins/workflow/hooks"]
+pythonpath = ["."]

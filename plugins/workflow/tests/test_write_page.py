@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_explains_the_config(repo: TemporaryRepo) -> None:

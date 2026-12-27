@@ -1,4 +1,4 @@
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
 ALLOWED = ["Edit(/**)", "Skill(workflow:code-review)"]

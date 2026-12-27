@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
-from results import assert_silent, read_notice
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 CARGO = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
 CALLS = "    call();\n" * 40

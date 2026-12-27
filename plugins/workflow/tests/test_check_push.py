@@ -1,7 +1,8 @@
 import pytest
-from results import assert_silent, read_notice
-from samples import LONG, NEW_TOKEN
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.samples import LONG, NEW_TOKEN
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_runs_the_push_checks(repo: TemporaryRepo) -> None:

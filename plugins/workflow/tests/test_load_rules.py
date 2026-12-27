@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
-from results import assert_silent, read_hook_output
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.tests.results import assert_silent, read_hook_output
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "SubagentStart"])

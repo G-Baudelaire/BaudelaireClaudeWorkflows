@@ -2,7 +2,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from temporary_repo import HOOKS
+from plugins.workflow.tests.temporary_repo import HOOKS
 
 
 def test_installs_once(plugin_data: Path) -> None:

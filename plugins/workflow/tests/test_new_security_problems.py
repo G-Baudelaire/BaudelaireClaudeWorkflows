@@ -1,6 +1,6 @@
-from results import assert_silent, read_notice
-from samples import LOCK, NEW_TOKEN, OLD_TOKEN
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.samples import LOCK, NEW_TOKEN, OLD_TOKEN
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_reports_only_new_secrets(repo: TemporaryRepo) -> None:

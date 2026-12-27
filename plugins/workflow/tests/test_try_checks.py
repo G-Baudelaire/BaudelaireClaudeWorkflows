@@ -1,4 +1,4 @@
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_tries_each_check_once(repo: TemporaryRepo) -> None:

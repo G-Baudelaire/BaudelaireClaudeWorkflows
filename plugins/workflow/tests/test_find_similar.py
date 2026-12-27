@@ -4,10 +4,11 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from find_similar import search
-from results import assert_silent, list_pairs
-from samples import ADD, LOAD_DECK, READ_DECK
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.hooks.find_similar import search
+from plugins.workflow.tests.results import assert_silent, list_pairs
+from plugins.workflow.tests.samples import ADD, LOAD_DECK, READ_DECK
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 WRAPPED = "def make_read_deck():\n" + textwrap.indent(READ_DECK, "    ")
 STOP_AFTER_ONE = """

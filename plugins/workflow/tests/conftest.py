@@ -3,8 +3,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from samples import LOCK, OLD, OLD_TOKEN, UNTYPED
-from temporary_repo import HOOKS, TemporaryRepo
+
+from plugins.workflow.tests.samples import LOCK, OLD, OLD_TOKEN, UNTYPED
+from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
 
 CACHE = Path.home() / ".cache" / "coding-standards-tests"
 

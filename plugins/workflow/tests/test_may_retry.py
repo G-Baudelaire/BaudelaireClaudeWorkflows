@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
 import pytest
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 @pytest.mark.parametrize(

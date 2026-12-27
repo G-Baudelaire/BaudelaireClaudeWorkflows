@@ -1,7 +1,8 @@
 import pytest
-from results import assert_silent, read_notice
-from samples import CALL, LONG, LONG_TS, OLD
-from temporary_repo import TemporaryRepo
+
+from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.samples import CALL, LONG, LONG_TS, OLD
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 NESTED = "def run():\n if a:\n  for x in y:\n   while b:\n    c()\n"
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"

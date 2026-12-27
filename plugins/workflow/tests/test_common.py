@@ -1,7 +1,8 @@
 import subprocess
 
 import pytest
-from temporary_repo import HOOKS, TemporaryRepo
+
+from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
 
 
 @pytest.mark.parametrize("name", ["common.sh", "changes.sh"])

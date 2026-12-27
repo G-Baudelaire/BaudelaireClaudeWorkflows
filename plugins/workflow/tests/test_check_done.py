@@ -2,9 +2,9 @@ import json
 from pathlib import Path
 from typing import cast
 
-from results import assert_silent, read_notice
-from samples import LONG, LONG_TS
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.samples import LONG, LONG_TS
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_saves_nothing_without_a_temporary_folder(

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from results import assert_silent, list_pairs
-from samples import ADD, LOAD_DECK, LONG, READ_DECK
-from temporary_repo import TemporaryRepo
+from plugins.workflow.tests.results import assert_silent, list_pairs
+from plugins.workflow.tests.samples import ADD, LOAD_DECK, LONG, READ_DECK
+from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_reports_everything_at_once(repo: TemporaryRepo) -> None:
