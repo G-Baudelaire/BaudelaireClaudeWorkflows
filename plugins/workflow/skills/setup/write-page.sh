@@ -1,14 +1,14 @@
 #!/bin/sh
 set -eu
+. "$(dirname "$0")/../../hooks/common.sh"
 standards=$(cd "$(dirname "$0")/../../standards" && pwd)
 
 main() {
-  checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-  folder=$checkout/.claude.local
-  . "$folder/checks.sh"
+  require_current_config || exit 1
+  checkout=$(dirname "$private")
   repo=$(basename "$checkout" | escape)
-  print_page > "$folder/workflow.html"
-  echo "$folder/workflow.html"
+  print_page > "$private/workflow.html"
+  echo "$private/workflow.html"
 }
 
 escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
@@ -103,8 +103,8 @@ print_finish_checks() {
 When they pass, it lists any new suppressions and changed linter settings on your branch.</p>
 HTML
   print_my_finish_checks
-  echo "<h3>The team's quick checks</h3>"
-  list_commands "${checks:-}"
+  echo "<h3>The team's quick checks (<code>quick_checks</code>)</h3>"
+  list_commands "${quick_checks:-}"
   echo
 }
 
@@ -128,8 +128,8 @@ print_push_checks() {
 <p>The push is blocked while these fail.</p>
 <h3>Your checks</h3>
 <ul><li>Secrets in any commit not pushed yet</li></ul>
-<h3>The team's full pipeline</h3>
-$(list_commands "${push_checks:-}")
+<h3>The team pipeline (<code>team_pipeline</code>)</h3>
+$(list_commands "${team_pipeline:-}")
 
 HTML
 }

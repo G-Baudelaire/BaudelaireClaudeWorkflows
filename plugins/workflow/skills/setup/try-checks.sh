@@ -1,19 +1,16 @@
 #!/bin/sh
 set -u
+. "$(dirname "$0")/../../hooks/common.sh"
 
 main() {
   cd "$(git rev-parse --show-toplevel)" || exit 1
-  load_config
+  require_current_config || exit 1
   output=$(mktemp)
   trap 'rm -f "$output"' EXIT
   require_no_changes
   require_base_branch
   find_last_changes
   try_checks
-}
-
-load_config() {
-  . "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude.local/checks.sh"
 }
 
 require_no_changes() {
@@ -36,7 +33,7 @@ find_last_changes() {
 }
 
 try_checks() {
-  printf '%s\n%s\n' "${checks:-}" "${push_checks:-}" | awk 'NF && !seen[$0]++' | while IFS= read -r check; do
+  printf '%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" | awk 'NF && !seen[$0]++' | while IFS= read -r check; do
     try_check
     edited=$(git status --porcelain)
     [ -z "$edited" ] || { printf 'STOPPED: that command changed files:\n%s\n' "$edited"; break; }

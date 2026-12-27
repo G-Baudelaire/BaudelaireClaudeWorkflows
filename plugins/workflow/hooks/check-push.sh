@@ -8,11 +8,11 @@ main() {
   read_event
   enter_event_folder && load_config && enter_repo || exit 0
   is_push || exit 0
-  ! includes_commit || reject_commit
+  reject_unready
   run_finish_checks || exit 2
   make_work_folder || exit 1
   find_committed_secrets > "$work/failed"
-  run_team_checks "${push_checks:-}"
+  run_team_checks "${team_pipeline:-}"
   if [ -s "$work/failed" ]; then report_failures; else report_skipped; fi
 }
 
@@ -22,10 +22,15 @@ is_push() {
   printf '%s\n' "$command" | grep -qE "$push"
 }
 
+reject_unready() {
+  ! includes_commit || reject "Commit first, then push in a separate command, so the checks can see the commit."
+  ! uses_old_names || reject "$(explain_old_names)"
+}
+
 includes_commit() { printf '%s\n' "$command" | grep -qE 'git .*commit'; }
 
-reject_commit() {
-  echo "Commit first, then push in a separate command, so the checks can see the commit." >&2
+reject() {
+  echo "$1" >&2
   exit 2
 }
 

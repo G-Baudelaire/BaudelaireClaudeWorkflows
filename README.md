@@ -28,7 +28,7 @@ Type `/programming-coach:coach` at the start of a practice or learning session. 
 
 ## Workflow
 
-In a repo you have just cloned, install its dependencies, check out the main branch and run `/workflow:setup`. No checks run in a repo until you do. Run it again when the team changes its pipelines.
+In a repo you have just cloned, install its dependencies, check out the main branch and run `/workflow:setup`. No checks run in a repo until you do. Run it again when the team changes its pipelines, or when Claude says that your config uses old names.
 
 1. `/workflow:grill-with-docs` sharpens the idea.
 2. `/workflow:to-spec` and `/workflow:to-tickets` write it down, if it needs more than one session.
@@ -53,10 +53,11 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 
 | When | What must pass |
 | --- | --- |
-| Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), type hints on every new Python and TypeScript function, no new type problems in either (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks |
-| Claude pushes | All of the above, no secrets in unpushed commits, and the team's full pipeline |
+| Claude finishes | My linters on every changed file (functions up to 10 lines, no deep nesting, no comments, one JSON key per line), type hints on every new Python and TypeScript function, no new type problems in either (including `Any`), no new secrets or vulnerable dependencies, and the team's quick checks (`quick_checks`) |
+| Claude pushes | All of the above, no secrets in unpushed commits, and the team pipeline (`team_pipeline`) |
 
 - Problems already on the main branch are ignored by my checks, so old untyped functions can be edited without typing them.
+- `quick_checks` and `team_pipeline` are set in `.claude.local/checks.sh`, and each holds one or more commands, one per line. They used to be called `checks` and `push_checks`. A config with an old name gives a notice when Claude finishes changing code, and blocks its pushes until you run `/workflow:setup`, which moves the commands over.
 - My checks run first, then the team's, even when the team already checks types. Claude gets one list, with mine first.
 - Python types are checked with basedpyright, which needs the project's packages in `.venv`.
 - TypeScript is checked by its compiler in strict mode, using the nearest `tsconfig.json`. It needs the project's packages in `node_modules`, and skips files that the config leaves out.

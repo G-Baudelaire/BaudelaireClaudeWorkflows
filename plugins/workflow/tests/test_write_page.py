@@ -4,7 +4,7 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_explains_the_config(repo: TemporaryRepo) -> None:
-    settings = "base=main\nchecks='a <b> && c | d'\nleft_out='deploy: x'\n"
+    settings = "base=main\nquick_checks='a <b> && c | d'\nleft_out='deploy: x'\n"
     _ = repo.config.write_text(settings)
     text = Path(repo.write_page().stdout.strip()).read_text()
     assert "<li><code>a &lt;b&gt; &amp;&amp; c | d</code></li>" in text
@@ -15,7 +15,7 @@ def test_explains_the_config(repo: TemporaryRepo) -> None:
 
 
 def test_rejects_a_broken_config(repo: TemporaryRepo) -> None:
-    _ = repo.config.write_text("checks='it's broken\n")
+    _ = repo.config.write_text("quick_checks='it's broken\n")
     assert repo.write_page().returncode != 0
 
 
@@ -34,3 +34,19 @@ def test_says_that_types_are_always_checked(repo: TemporaryRepo) -> None:
     text = Path(repo.write_page().stdout.strip()).read_text()
     assert "Missing type hints on new Python and TypeScript functions" in text
     assert "even when the team checks types too" in text
+
+
+def test_writes_no_page_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
+    repo.configure_old_name()
+    result = repo.write_page()
+    assert result.returncode == 1
+    assert "run /workflow:setup" in result.stderr
+    assert not (repo.config.parent / "workflow.html").exists()
+
+
+def test_names_both_settings(repo: TemporaryRepo) -> None:
+    repo.configure("make lint", team_pipeline="make ci")
+    text = Path(repo.write_page().stdout.strip()).read_text()
+    quick, _, pipeline = text.partition("<code>team_pipeline</code>")
+    assert "<code>make lint</code>" in quick.split("<code>quick_checks</code>")[1]
+    assert "<code>make ci</code>" in pipeline

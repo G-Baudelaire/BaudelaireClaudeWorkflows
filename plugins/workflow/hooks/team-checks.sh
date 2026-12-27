@@ -1,5 +1,5 @@
 run_quick_checks() {
-  if only_tests_are_uncommitted; then forget_result; else run_team_checks "${checks:-}"; fi
+  if only_tests_are_uncommitted; then forget_result; else run_team_checks "${quick_checks:-}"; fi
 }
 
 run_team_checks() {

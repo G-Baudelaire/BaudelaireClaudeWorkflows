@@ -12,11 +12,20 @@ main() {
   find_changes
   [ -n "$changed" ] || exit 0
   make_work_folder || exit 1
-  ! already_passed || exit 0
-  run_my_checks
-  run_quick_checks
+  needs_checks || exit 0
+  run_checks
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi
 }
+
+needs_checks() { uses_old_names || ! already_passed; }
+
+run_checks() {
+  note_old_names >> "$work/skipped"
+  run_my_checks
+  run_quick_checks
+}
+
+note_old_names() { ! uses_old_names || explain_old_names; }
 
 run_my_checks() {
   IFS='
@@ -61,6 +70,7 @@ check_typescript_types() {
 }
 
 report_failures() {
+  note_old_names >> "$work/failed"
   if may_continue; then
     { echo "Fix these first:"; cat "$work/failed"; } >&2
     exit 2

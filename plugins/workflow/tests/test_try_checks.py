@@ -3,7 +3,7 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 def test_tries_each_check_once(repo: TemporaryRepo) -> None:
     repo.git("checkout", "-q", "main")
-    repo.configure("true", "echo bad; exit 1", "no-such-tool", push_checks="true")
+    repo.configure("true", "echo bad; exit 1", "no-such-tool", team_pipeline="true")
     output = repo.try_checks().stdout
     assert output.count("PASSED") == 1
     assert "s: echo bad; exit 1\n    bad\n" in output
@@ -34,3 +34,11 @@ def test_tries_nothing_with_uncommitted_changes(repo: TemporaryRepo) -> None:
     result = repo.try_checks()
     assert result.returncode == 1
     assert result.stdout == "Not tried: there are uncommitted changes.\n"
+
+
+def test_tries_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
+    repo.git("checkout", "-q", "main")
+    repo.configure_old_name()
+    result = repo.try_checks()
+    assert result.returncode == 1
+    assert "run /workflow:setup" in result.stderr
