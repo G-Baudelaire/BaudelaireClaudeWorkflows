@@ -2,6 +2,8 @@
 hooks=$(cd "$(dirname "$0")" && pwd)
 . "$hooks/common.sh"
 . "$hooks/changes.sh"
+. "$hooks/saved-result.sh"
+. "$hooks/team-checks.sh"
 
 main() {
   checks_are_on || exit 0
@@ -14,28 +16,6 @@ main() {
   run_my_checks
   run_quick_checks
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi
-}
-
-already_passed() {
-  passed=$(git rev-parse --absolute-git-dir)/coding-standards-passed
-  code=$(describe_code | shasum)
-  [ "$code" = "$(cat "$passed" 2>/dev/null)" ]
-}
-
-describe_code() {
-  echo "$commit"
-  write_tree
-  cat "$config"
-}
-
-write_tree() {
-  objects=$(git rev-parse --path-format=absolute --git-path objects)
-  mkdir "$work/objects"
-  cp "$(git rev-parse --git-path index)" "$work/index" 2>/dev/null
-  (
-    export GIT_INDEX_FILE="$work/index" GIT_OBJECT_DIRECTORY="$work/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects"
-    git add -A 2>/dev/null && git write-tree 2>/dev/null
-  ) || echo "unknown $(date +%s) $$"
 }
 
 run_my_checks() {
@@ -80,16 +60,6 @@ check_typescript_types() {
   "$hooks/new-typescript-problems.sh" "$commit" $files
 }
 
-run_quick_checks() {
-  if only_tests_are_uncommitted; then code=; else run_team_checks "${checks:-}"; fi
-}
-
-only_tests_are_uncommitted() {
-  test_files='(^|/)(tests?|__tests__)/|(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|\.(test|spec)\.[cm]?tsx?$'
-  uncommitted=$(list_changed HEAD)
-  [ -n "$uncommitted" ] && ! printf '%s\n' "$uncommitted" | grep -qvE "$test_files"
-}
-
 report_failures() {
   if may_continue; then
     { echo "Fix these first:"; cat "$work/failed"; } >&2
@@ -111,7 +81,7 @@ report_success() {
 $(cat "$work/skipped")
 "
   else
-    echo "$code" > "$passed"
+    save_result
   fi
   notice=${notice:-}$(list_silenced)
   [ -z "$notice" ] || jq -n --arg notice "$notice" '{systemMessage: $notice}'

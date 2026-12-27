@@ -1,6 +1,7 @@
 #!/bin/sh
 hooks=$(cd "$(dirname "$0")" && pwd)
 . "$hooks/common.sh"
+. "$hooks/team-checks.sh"
 
 main() {
   checks_are_on || exit 0

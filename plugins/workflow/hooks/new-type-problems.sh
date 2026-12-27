@@ -19,7 +19,7 @@ main() {
 
 find_checker() {
   checker=$CLAUDE_PLUGIN_DATA/tools/node_modules/.bin/basedpyright
-  "$checker" --version > /dev/null 2>&1 || { echo "basedpyright could not run" >&2; return 1; }
+  [ -x "$checker" ] || { echo "basedpyright could not run" >&2; return 1; }
 }
 
 find_packages() {
@@ -35,9 +35,14 @@ find_python() {
 
 check_types() {
   write_checker_config "$@" > "$work/config.json"
-  "$checker" --project "$work/config.json" --pythonpath "$python" --outputjson 2>/dev/null > "$work/report" || [ $? = 1 ] ||
-    { echo "basedpyright could not run" >&2; exit 1; }
+  "$checker" --project "$work/config.json" --pythonpath "$python" --outputjson 2>/dev/null > "$work/report" || [ $? = 1 ] || fail
+  jq -e .generalDiagnostics "$work/report" > /dev/null 2>&1 || fail
   list_problems "$1/" | describe_problems | add_code "$1"
+}
+
+fail() {
+  echo "basedpyright could not run" >&2
+  exit 1
 }
 
 write_checker_config() {

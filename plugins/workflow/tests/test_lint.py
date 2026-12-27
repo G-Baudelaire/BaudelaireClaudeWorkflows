@@ -1,6 +1,6 @@
 import pytest
 
-from plugins.workflow.tests.results import assert_silent, read_notice
+from plugins.workflow.tests.results import assert_silent
 from plugins.workflow.tests.samples import CALL, LONG, LONG_TS, OLD
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
@@ -35,10 +35,9 @@ def test_reports_new_problems(
     repo: TemporaryRepo, name: str, content: str, expected: str
 ) -> None:
     repo.write(name, content)
-    result = repo.finish()
-    assert result.returncode == 2
-    assert expected in result.stderr
-    assert "Function old" not in result.stderr
+    result = repo.lint(name)
+    assert expected in result.stdout
+    assert "Function old" not in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -49,7 +48,6 @@ def test_reports_new_problems(
         ("a.ts", "console.log();\n"),
         ("a.json", '{\n  "a": 1\n}\n'),
         ("a.md", "# heading\n"),
-        ("ignored.py", LONG),
         (
             "old.py",
             "import json\n\n\n" + OLD.replace("size", "size, _extra: int") + CALL,
@@ -60,17 +58,16 @@ def test_reports_new_problems(
 def test_accepts_clean_or_exempt_files(
     repo: TemporaryRepo, name: str, content: str
 ) -> None:
-    repo.configure("true basedpyright")
     repo.write(name, content)
-    assert_silent(repo.finish())
+    assert_silent(repo.lint(name))
 
 
 def test_reports_missing_linters_without_blocking(repo: TemporaryRepo) -> None:
     repo.remove_tools()
     repo.write("a.py", LONG)
-    result = repo.finish()
-    assert result.returncode == 0
-    assert "ruff could not run" in read_notice(result)
+    result = repo.lint("a.py")
+    assert result.stdout == ""
+    assert "ruff could not run" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -89,25 +86,24 @@ def test_requires_type_hints(
     repo: TemporaryRepo, name: str, content: str, expected: str
 ) -> None:
     repo.write(name, content)
-    result = repo.finish()
-    assert result.returncode == 2
-    assert expected in result.stderr
+    result = repo.lint(name)
+    assert expected in result.stdout
 
 
 def test_accepts_untyped_callbacks_in_typescript(repo: TemporaryRepo) -> None:
     repo.write("a.ts", "console.log([1, 2].map((n) => n * 2));\n")
-    assert_silent(repo.finish())
+    assert_silent(repo.lint("a.ts"))
 
 
 def test_requires_type_hints_without_a_virtual_environment(repo: TemporaryRepo) -> None:
     (repo.path / ".venv").unlink()
     repo.write("a.py", "def run():\n    print()\n")
-    assert "public function `run`" in repo.finish().stderr
+    assert "public function `run`" in repo.lint("a.py").stdout
 
 
 def test_reports_only_a_parameter_added_to_an_old_function(repo: TemporaryRepo) -> None:
     repo.write("old.py", OLD.replace("size", "size, extra"))
-    errors = repo.finish().stderr
+    errors = repo.lint("old.py").stdout
     assert "parameter `extra`" in errors
     assert "parameter `size`" not in errors
     assert "return type" not in errors
@@ -115,7 +111,7 @@ def test_reports_only_a_parameter_added_to_an_old_function(repo: TemporaryRepo) 
 
 def test_points_at_the_new_line_among_identical_problems(repo: TemporaryRepo) -> None:
     repo.write("old.py", "def fresh(size) -> None:\n    print(size)\n\n\n" + OLD)
-    errors = repo.finish().stderr
+    errors = repo.lint("old.py").stdout
     assert "old.py:1:11: unannotated-parameter" in errors
     assert "old.py:5" not in errors
 
@@ -132,7 +128,7 @@ def test_reports_a_new_untyped_function_when_an_old_one_is_typed(
 ) -> None:
     repo.add_to_main(name, old)
     repo.write(name, new)
-    assert expected in repo.finish().stderr
+    assert expected in repo.lint(name).stdout
 
 
 def test_points_at_the_new_function_when_the_old_one_changed(
@@ -141,6 +137,6 @@ def test_points_at_the_new_function_when_the_old_one_changed(
     repo.add_to_main("a.py", OLD_PY)
     changed = OLD_PY.replace("size)", "size, more: int)", 1)
     repo.write("a.py", OLD_PY.replace("old", "fresh") + "\n\n" + changed)
-    errors = repo.finish().stderr
+    errors = repo.lint("a.py").stdout
     assert "a.py:1:11: unannotated-parameter" in errors
     assert "a.py:5:9: unannotated-parameter" not in errors

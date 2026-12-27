@@ -37,123 +37,127 @@ class Searcher:
 
 @pytest.fixture
 def searcher(
-    repo: TemporaryRepo, plugin_data: Path, monkeypatch: pytest.MonkeyPatch
+    small_repo: TemporaryRepo, plugin_data: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Searcher:
-    monkeypatch.chdir(repo.path)
-    return Searcher(repo, plugin_data / "tools")
+    monkeypatch.chdir(small_repo.path)
+    return Searcher(small_repo, plugin_data / "tools")
 
 
 def test_compares_a_new_function_with_existing_ones(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.add_to_main("deck.py", ADD + "\n\n" + READ_DECK)
-    repo.write("notes.py", LOAD_DECK)
+    small_repo.add_to_main("deck.py", ADD + "\n\n" + READ_DECK)
+    small_repo.write("notes.py", LOAD_DECK)
     assert searcher.compare_new() == ["notes.py:1 load_deck ~ deck.py:5 read_deck"]
 
 
-def test_compares_a_changed_function(repo: TemporaryRepo, searcher: Searcher) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.add_to_main("notes.py", ADD)
-    repo.write("notes.py", LOAD_DECK)
+def test_compares_a_changed_function(
+    small_repo: TemporaryRepo, searcher: Searcher
+) -> None:
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.add_to_main("notes.py", ADD)
+    small_repo.write("notes.py", LOAD_DECK)
     assert searcher.compare_new() == ["notes.py:1 load_deck ~ deck.py:1 read_deck"]
 
 
 def test_compares_new_functions_with_each_other_once(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.write("deck.py", READ_DECK)
-    repo.write("notes.py", LOAD_DECK)
+    small_repo.write("deck.py", READ_DECK)
+    small_repo.write("notes.py", LOAD_DECK)
     assert searcher.compare_new() == ["deck.py:1 read_deck ~ notes.py:1 load_deck"]
 
 
 def test_lists_a_copy_of_an_existing_function(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.write("copy.py", READ_DECK)
-    repo.write("deck.py", READ_DECK + "\n\n" + ADD)
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.write("copy.py", READ_DECK)
+    small_repo.write("deck.py", READ_DECK + "\n\n" + ADD)
     assert searcher.compare_new() == ["copy.py:1 read_deck ~ deck.py:1 read_deck"]
 
 
 def test_lists_a_copy_pasted_into_the_same_file(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
     first = "class A:\n" + textwrap.indent(READ_DECK, "    ")
-    repo.add_to_main("deck.py", first)
-    repo.write("deck.py", first + "\n\n" + first.replace("A", "B"))
+    small_repo.add_to_main("deck.py", first)
+    small_repo.write("deck.py", first + "\n\n" + first.replace("A", "B"))
     assert len(searcher.compare_new()) == 1
 
 
 def test_lists_a_copy_of_a_moved_function(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    _ = (repo.path / "deck.py").rename(repo.path / "moved.py")
-    repo.write("pasted.py", READ_DECK)
+    small_repo.add_to_main("deck.py", READ_DECK)
+    _ = (small_repo.path / "deck.py").rename(small_repo.path / "moved.py")
+    small_repo.write("pasted.py", READ_DECK)
     assert searcher.compare_new() == ["pasted.py:1 read_deck ~ moved.py:1 read_deck"]
 
 
 def test_ignores_similar_functions_already_on_main(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.add_to_main("notes.py", LOAD_DECK)
-    repo.write("notes.py", LOAD_DECK + "\n\n" + ADD)
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.add_to_main("notes.py", LOAD_DECK)
+    small_repo.write("notes.py", LOAD_DECK + "\n\n" + ADD)
     assert searcher.compare_new() == []
 
 
-def test_ignores_a_moved_function(repo: TemporaryRepo, searcher: Searcher) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.add_to_main("notes.py", LOAD_DECK)
-    _ = (repo.path / "notes.py").rename(repo.path / "moved.py")
+def test_ignores_a_moved_function(
+    small_repo: TemporaryRepo, searcher: Searcher
+) -> None:
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.add_to_main("notes.py", LOAD_DECK)
+    _ = (small_repo.path / "notes.py").rename(small_repo.path / "moved.py")
     assert searcher.compare_new() == []
 
 
 def test_ignores_a_function_similar_to_the_one_around_it(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.write("deck.py", WRAPPED)
+    small_repo.write("deck.py", WRAPPED)
     assert searcher.compare_new() == []
 
 
-def test_ignores_line_endings(repo: TemporaryRepo, searcher: Searcher) -> None:
+def test_ignores_line_endings(small_repo: TemporaryRepo, searcher: Searcher) -> None:
     both = (READ_DECK + "\n\n" + LOAD_DECK).replace("\n", "\r\n")
-    repo.add_to_main(".gitattributes", "*.py text eol=crlf\n")
-    repo.add_to_main("deck.py", both)
-    repo.write("deck.py", both + "X = 1\r\n")
+    small_repo.add_to_main(".gitattributes", "*.py text eol=crlf\n")
+    small_repo.add_to_main("deck.py", both)
+    small_repo.write("deck.py", both + "X = 1\r\n")
     assert searcher.compare_new() == []
 
 
 def test_compares_test_helpers_but_not_tests(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.write("test_a.py", LOAD_DECK.replace("load_deck", "test_load_deck"))
-    repo.write("test_b.py", LOAD_DECK)
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.write("test_a.py", LOAD_DECK.replace("load_deck", "test_load_deck"))
+    small_repo.write("test_b.py", LOAD_DECK)
     assert searcher.compare_new() == ["test_b.py:1 load_deck ~ deck.py:1 read_deck"]
 
 
 def test_lists_at_most_three_matches_for_a_function(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
     for number in range(5):
-        repo.add_to_main(f"deck{number}.py", READ_DECK)
-    repo.write("notes.py", LOAD_DECK)
+        small_repo.add_to_main(f"deck{number}.py", READ_DECK)
+    small_repo.write("notes.py", LOAD_DECK)
     assert len(searcher.compare_new()) == 3
 
 
 def test_skips_ignored_and_broken_files(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.write("ignored.py", READ_DECK)
-    repo.write("broken.py", READ_DECK + "def (:\n")
-    repo.write("notes.py", LOAD_DECK)
+    small_repo.write("ignored.py", READ_DECK)
+    small_repo.write("broken.py", READ_DECK + "def (:\n")
+    small_repo.write("notes.py", LOAD_DECK)
     assert searcher.compare_new() == []
 
 
-def test_ignores_links(repo: TemporaryRepo, searcher: Searcher) -> None:
-    repo.write("deck.py", READ_DECK)
-    (repo.path / "link.py").symlink_to("deck.py")
+def test_ignores_links(small_repo: TemporaryRepo, searcher: Searcher) -> None:
+    small_repo.write("deck.py", READ_DECK)
+    (small_repo.path / "link.py").symlink_to("deck.py")
     assert searcher.compare_all() == []
 
 
@@ -161,45 +165,45 @@ def test_ignores_links(repo: TemporaryRepo, searcher: Searcher) -> None:
     "start, encoding", [("", "utf-8-sig"), ("# coding: latin-1\nX = 'é'\n", "latin-1")]
 )
 def test_reads_other_encodings(
-    repo: TemporaryRepo, searcher: Searcher, start: str, encoding: str
+    small_repo: TemporaryRepo, searcher: Searcher, start: str, encoding: str
 ) -> None:
-    repo.write("deck.py", READ_DECK)
-    _ = (repo.path / "load.py").write_text(start + LOAD_DECK, encoding=encoding)
+    small_repo.write("deck.py", READ_DECK)
+    _ = (small_repo.path / "load.py").write_text(start + LOAD_DECK, encoding=encoding)
     assert len(searcher.compare_all()) == 1
 
 
 def test_lists_the_highest_scores_first(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.write("a.py", READ_DECK)
-    repo.write("b.py", LOAD_DECK)
-    repo.write("c.py", LOAD_DECK)
-    _, pairs = search(searcher.tools, repo.vectors)
+    small_repo.write("a.py", READ_DECK)
+    small_repo.write("b.py", LOAD_DECK)
+    small_repo.write("c.py", LOAD_DECK)
+    _, pairs = search(searcher.tools, small_repo.vectors)
     scores = [score for score, _, _ in pairs]
     assert len(set(scores)) > 1
     assert scores == sorted(scores, reverse=True)
 
 
 def test_reuses_saved_vectors(
-    repo: TemporaryRepo, searcher: Searcher, tmp_path: Path
+    small_repo: TemporaryRepo, searcher: Searcher, tmp_path: Path
 ) -> None:
-    repo.write("deck.py", READ_DECK)
-    repo.write("notes.py", LOAD_DECK)
+    small_repo.write("deck.py", READ_DECK)
+    small_repo.write("notes.py", LOAD_DECK)
     expected = searcher.compare_all()
     searcher.tools = tmp_path
     assert expected == ["deck.py:1 read_deck ~ notes.py:1 load_deck"]
     assert searcher.compare_all() == expected
-    repo.write("add.py", ADD)
+    small_repo.write("add.py", ADD)
     with pytest.raises(Exception, match=r"model\.onnx"):
         _ = searcher.compare_all()
 
 
 def test_carries_on_after_an_interruption(
-    repo: TemporaryRepo, searcher: Searcher
+    small_repo: TemporaryRepo, searcher: Searcher
 ) -> None:
-    repo.write("deck.py", READ_DECK)
-    repo.write("load.py", LOAD_DECK)
-    with closing(sqlite3.connect(repo.vectors, autocommit=True)) as database:
+    small_repo.write("deck.py", READ_DECK)
+    small_repo.write("load.py", LOAD_DECK)
+    with closing(sqlite3.connect(small_repo.vectors, autocommit=True)) as database:
         _ = database.executescript(STOP_AFTER_ONE)
         with pytest.raises(sqlite3.IntegrityError, match="stopped"):
             _ = searcher.compare_all()
@@ -210,25 +214,27 @@ def test_carries_on_after_an_interruption(
 
 
 def test_the_script_compares_the_whole_repo_and_lists_the_best_first(
-    repo: TemporaryRepo,
+    small_repo: TemporaryRepo,
 ) -> None:
-    repo.add_to_main("deck.py", READ_DECK)
-    repo.add_to_main("load.py", LOAD_DECK)
-    repo.add_to_main("notes.py", LOAD_DECK)
-    pairs = list_pairs(repo.find_similar())
+    small_repo.add_to_main("deck.py", READ_DECK)
+    small_repo.add_to_main("load.py", LOAD_DECK)
+    small_repo.add_to_main("notes.py", LOAD_DECK)
+    pairs = list_pairs(small_repo.find_similar())
     assert pairs[0] == "load.py:1 load_deck ~ notes.py:1 load_deck"
     assert len(pairs) == 3
 
 
-def test_the_script_says_how_to_fix_a_damaged_database(repo: TemporaryRepo) -> None:
-    repo.write("deck.py", READ_DECK)
-    _ = repo.vectors.write_text("not a database" * 100)
-    output = repo.find_similar().stdout
+def test_the_script_says_how_to_fix_a_damaged_database(
+    small_repo: TemporaryRepo,
+) -> None:
+    small_repo.write("deck.py", READ_DECK)
+    _ = small_repo.vectors.write_text("not a database" * 100)
+    output = small_repo.find_similar().stdout
     assert "could not run" in output
     assert "Delete" in output
     assert "functions.db" in output
 
 
-def test_the_script_does_nothing_before_setup(repo: TemporaryRepo) -> None:
-    repo.config.unlink()
-    assert_silent(repo.find_similar())
+def test_the_script_does_nothing_before_setup(small_repo: TemporaryRepo) -> None:
+    small_repo.config.unlink()
+    assert_silent(small_repo.find_similar())

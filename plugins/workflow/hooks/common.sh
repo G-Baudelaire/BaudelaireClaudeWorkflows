@@ -26,29 +26,10 @@ make_work_folder() {
   work=$(cd "$work" && pwd -P)
 }
 
-run_team_checks() {
-  printf '%s\n' "$1" | grep . | while IFS= read -r check; do
-    output=$(sh -c "$check" 2>&1 < /dev/null) && continue
-    case $? in
-      126 | 127) echo "$check could not run" >> "$work/skipped" ;;
-      *) record_failure ;;
-    esac
-  done
-}
-
 find_similar() {
   tools=$CLAUDE_PLUGIN_DATA/tools
   "$tools/python/bin/python" -I "$hooks/find_similar.py" "$tools" "$private/functions.db" "$@" 2> "$work/similar" ||
     explain_failure "$(tail -n 1 "$work/similar")"
-}
-
-record_failure() {
-  printf '%s failed:\n%s\n' "$check" "$(printf '%s' "$output" | tail -n 60)" >> "$work/failed"
-  printf '%s\n' "$output" | count_failures >> "$work/counts"
-}
-
-count_failures() {
-  grep -oiE '[0-9]+ (failed|failures?|errors?|problems?)' | awk '{ total += $1 } END { print total ? total : 1 }'
 }
 
 explain_failure() {

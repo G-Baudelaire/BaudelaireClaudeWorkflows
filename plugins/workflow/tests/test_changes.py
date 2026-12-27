@@ -1,12 +1,22 @@
 import pytest
 
-from plugins.workflow.tests.results import assert_silent, read_notice
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
+
+
+def test_finds_every_changed_file_that_git_does_not_ignore(repo: TemporaryRepo) -> None:
+    repo.write("committed.py", "a = 1\n")
+    repo.commit()
+    repo.write("a file.py", "a = 1\n")
+    repo.write("ignored.py", "a = 1\n")
+    repo.write("old.py", "a = 1\n")
+    (repo.path / "old.json").unlink()
+    assert repo.list_changed().splitlines() == ["committed.py", "old.py", "a file.py"]
 
 
 @pytest.mark.parametrize(
     "name, content, listed",
     [
+        ("a.py", "import os  # noqa\n", "a.py: # noqa"),
         (
             "a.ts",
             "// eslint-disable-next-line no-console\nconsole.log();\n",
@@ -19,13 +29,11 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
         ("ruff.toml", "", "ruff.toml"),
     ],
 )
-def test_lists_silenced_checks_without_blocking(
+def test_lists_silenced_checks(
     repo: TemporaryRepo, name: str, content: str, listed: str
 ) -> None:
     repo.write(name, content)
-    result = repo.finish()
-    assert result.returncode == 0
-    assert listed in read_notice(result)
+    assert listed in repo.list_silenced()
 
 
 @pytest.mark.parametrize(
@@ -40,12 +48,5 @@ def test_does_not_list_ordinary_changes(
     repo: TemporaryRepo, name: str, content: str
 ) -> None:
     repo.write(name, content)
-    assert_silent(repo.finish())
-
-
-def test_lists_new_suppressions_once_without_blocking(repo: TemporaryRepo) -> None:
-    repo.write("a.py", "import os  # noqa\n")
-    result = repo.finish()
-    assert result.returncode == 0
-    assert "a.py: # noqa" in read_notice(result)
-    assert_silent(repo.finish())
+    assert name in repo.list_changed()
+    assert repo.list_silenced() == ""
