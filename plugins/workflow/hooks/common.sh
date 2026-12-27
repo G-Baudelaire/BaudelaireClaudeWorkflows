@@ -11,8 +11,20 @@ load_config() {
   private=$(dirname "$git_folder")/.claude.local
   config=$private/checks.sh
   [ -f "$config" ] || return
+  unset checks push_checks
   . "$config"
   return 0
+}
+
+load_current_config() {
+  load_config || { echo "There is no .claude.local/checks.sh" >&2; return 1; }
+  ! uses_old_names || { explain_old_names >&2; return 1; }
+}
+
+uses_old_names() { [ -n "${checks+set}${push_checks+set}" ]; }
+
+explain_old_names() {
+  echo "The team's checks: $config uses the old names checks or push_checks. To rename them to quick_checks and team_pipeline, run /workflow:setup"
 }
 
 enter_repo() {

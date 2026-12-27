@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+. "$(dirname "$0")/../../hooks/common.sh"
 standards=$(cd "$(dirname "$0")/../../standards" && pwd)
 settings=.claude/settings.local.json
 
@@ -7,7 +8,7 @@ main() {
   enter_main_checkout
   create_folders
   hide .claude.local/
-  . ./.claude.local/checks.sh
+  load_current_config || exit 1
   require_untracked_settings
   hide "$settings"
   update_settings
@@ -48,7 +49,7 @@ merge_settings() {
 }
 
 list_simple_checks() {
-  printf '%s\n%s\n' "${checks:-}" "${push_checks:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
+  printf '%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
 }
 
 main

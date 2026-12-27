@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import cast
 
+import pytest
+
 from plugins.workflow.tests.results import assert_silent, read_notice
 from plugins.workflow.tests.samples import (
     CALL,
@@ -9,6 +11,7 @@ from plugins.workflow.tests.samples import (
     LONG_TS,
     NEW_TOKEN,
     OLD,
+    OLD_SETTINGS,
     OLD_TOKEN,
     UNTYPED,
 )
@@ -140,3 +143,16 @@ def test_pauses_without_progress(repo: TemporaryRepo) -> None:
     paused = cast(dict[str, object], json.loads(results[-1].stdout))
     assert paused["continue"] is False
     assert "5 failed" in str(paused["stopReason"])
+
+
+@pytest.mark.parametrize("setting", OLD_SETTINGS)
+def test_gives_a_notice_every_time_about_an_old_name(
+    repo: TemporaryRepo, setting: str
+) -> None:
+    _ = repo.config.write_text(f"base=main\n{setting}\n")
+    repo.write("tests/a.md", "a\n")
+    assert repo.save_unless_passed()
+    for _ in range(2):
+        result = repo.finish()
+        assert result.returncode == 0
+        assert "run /workflow:setup" in read_notice(result)

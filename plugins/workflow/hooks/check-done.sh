@@ -12,7 +12,7 @@ main() {
   find_changes
   [ -n "$changed" ] || exit 0
   make_work_folder || exit 1
-  ! already_passed || exit 0
+  uses_old_names || ! already_passed || exit 0
   run_my_checks
   run_quick_checks
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi

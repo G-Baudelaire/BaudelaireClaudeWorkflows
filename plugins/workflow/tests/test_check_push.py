@@ -1,13 +1,13 @@
 import pytest
 
 from plugins.workflow.tests.results import assert_silent, read_notice
-from plugins.workflow.tests.samples import LONG, NEW_TOKEN
+from plugins.workflow.tests.samples import LONG, NEW_TOKEN, OLD_SETTINGS
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
-def test_runs_the_push_checks(repo: TemporaryRepo) -> None:
+def test_runs_the_team_pipeline(repo: TemporaryRepo) -> None:
     repo.remove_tools()
-    repo.configure("echo quick; exit 1", push_checks="echo full; exit 1")
+    repo.configure("echo quick; exit 1", team_pipeline="echo full; exit 1")
     result = repo.push("git push -u origin feature")
     assert result.returncode == 2
     assert "full" in result.stderr
@@ -20,7 +20,7 @@ def test_runs_the_push_checks(repo: TemporaryRepo) -> None:
 )
 def test_checks_a_push(repo: TemporaryRepo, command: str) -> None:
     repo.remove_tools()
-    repo.configure(push_checks="exit 1")
+    repo.configure(team_pipeline="exit 1")
     assert repo.push(command).returncode == 2
 
 
@@ -29,7 +29,7 @@ def test_checks_a_push(repo: TemporaryRepo, command: str) -> None:
     ["git stash push", "git log $(date)", 'git commit -m "check before git push"'],
 )
 def test_ignores_other_commands(repo: TemporaryRepo, command: str) -> None:
-    repo.configure(push_checks="exit 1")
+    repo.configure(team_pipeline="exit 1")
     assert_silent(repo.push(command))
 
 
@@ -66,9 +66,22 @@ def test_must_be_separate_from_the_commit(repo: TemporaryRepo) -> None:
 
 def test_reports_missing_tools_without_blocking(repo: TemporaryRepo) -> None:
     repo.remove_tools()
-    repo.configure(push_checks="no-such-tool")
+    repo.configure(team_pipeline="no-such-tool")
     result = repo.push("git push")
     assert result.returncode == 0
     notice = read_notice(result)
     assert "gitleaks could not run" in notice
     assert "no-such-tool could not run" in notice
+
+
+@pytest.mark.parametrize("setting", OLD_SETTINGS)
+def test_is_blocked_by_an_old_name(repo: TemporaryRepo, setting: str) -> None:
+    _ = repo.config.write_text(f"base=main\n{setting}\n")
+    result = repo.push("git push")
+    assert result.returncode == 2
+    assert "run /workflow:setup" in result.stderr
+
+
+def test_ignores_old_names_set_outside_the_config(repo: TemporaryRepo) -> None:
+    repo.env["checks"] = "make lint"
+    assert_silent(repo.push("git push"))

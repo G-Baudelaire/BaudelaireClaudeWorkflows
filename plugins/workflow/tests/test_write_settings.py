@@ -12,7 +12,7 @@ def test_keeps_existing_settings(repo: TemporaryRepo) -> None:
 
 
 def test_allows_only_simple_team_checks(repo: TemporaryRepo) -> None:
-    repo.configure("make lint", "jest $changed", "a && b", push_checks="make lint")
+    repo.configure("make lint", "jest $changed", "a && b", team_pipeline="make lint")
     settings = repo.write_settings_over(repo.write_settings_over({}))
     allowed = [*ALLOWED, "Bash(make lint)", "Bash(jest *)"]
     assert settings["permissions"]["allow"] == allowed
@@ -52,3 +52,11 @@ def test_leaves_broken_settings_alone(repo: TemporaryRepo) -> None:
     repo.write(".claude/settings.local.json", "{broken")
     assert repo.write_settings().returncode != 0
     assert repo.settings.read_text() == "{broken"
+
+
+def test_writes_nothing_when_the_config_uses_an_old_name(repo: TemporaryRepo) -> None:
+    _ = repo.config.write_text("base=main\npush_checks='make ci'\n")
+    result = repo.write_settings()
+    assert result.returncode == 1
+    assert "run /workflow:setup" in result.stderr
+    assert not repo.settings.exists()

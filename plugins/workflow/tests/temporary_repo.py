@@ -25,10 +25,10 @@ class TemporaryRepo:
         self.settings: Path = path / ".claude" / "settings.local.json"
         self.env: dict[str, str] = create_environment(plugin_data)
 
-    def configure(self, *checks: str, push_checks: str = "") -> None:
-        lines = "\n".join(checks)
-        settings = f"base=main\nchecks='{lines}'\npush_checks='{push_checks}'\n"
-        _ = self.config.write_text(settings)
+    def configure(self, *quick_checks: str, team_pipeline: str = "") -> None:
+        lines = "\n".join(quick_checks)
+        commands = f"quick_checks='{lines}'\nteam_pipeline='{team_pipeline}'"
+        _ = self.config.write_text(f"base=main\n{commands}\n")
 
     def remove_tools(self) -> None:
         self.env["CLAUDE_PLUGIN_DATA"] = str(self.path / "missing")
