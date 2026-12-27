@@ -2,11 +2,11 @@
 hooks=$(cd "$(dirname "$0")" && pwd)
 . "$hooks/common.sh"
 . "$hooks/changes.sh"
+. "$hooks/finish-report.sh"
 
 main() {
   checks_are_on || exit 0
   export CLAUDE_PLUGIN_DATA="$1"
-  event=$(jq -n --arg cwd "$PWD" '{cwd: $cwd, hook_event_name: "Review"}')
   load_config && enter_repo || exit 0
   find_changes
   make_work_folder || exit 1
@@ -17,15 +17,15 @@ main() {
 }
 
 report_finish_checks() {
-  if failures=$(printf '%s' "$event" | sh "$hooks/check-done.sh" 2>&1 > "$work/result"); then
-    echo "Finish checks: nothing failed"
+  if run_finish_checks; then
+    report_nothing_failed
   else
     printf 'Finish checks: failed\n%s\n' "$failures"
   fi
 }
 
 report_notices() {
-  message=$(jq -r '.systemMessage // empty' "$work/result")
+  message=$(read_notice)
   printf '%s\n' "${message:-$(list_silenced)}"
 }
 

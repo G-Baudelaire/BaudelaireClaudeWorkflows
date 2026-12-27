@@ -7,13 +7,17 @@ main() {
   require_current_config || exit 1
   output=$(mktemp)
   trap 'rm -f "$output"' EXIT
-  warn_about_python
-  warn_about_typescript
+  warn_about_missing_packages
   require_no_changes
   require_base_branch
   find_last_changes
   [ -z "${install_command:-}" ] || try_install
   try_checks
+}
+
+warn_about_missing_packages() {
+  warn_about_python
+  warn_about_typescript
 }
 
 warn_about_python() {
@@ -81,13 +85,6 @@ try_checks() {
   done
 }
 
-report_edits() {
-  edited=$(git status --porcelain)
-  [ -n "$edited" ] || return 0
-  printf 'STOPPED: that command changed files:\n%s\n' "$edited"
-  return 1
-}
-
 try_check() {
   start=$(date +%s)
   sh -c "$check" > "$output" 2>&1 < /dev/null
@@ -98,6 +95,13 @@ try_check() {
   esac
   echo "$result in $(($(date +%s) - start))s: $check"
   [ "$result" = PASSED ] || tail -n 20 "$output" | sed 's/^/    /'
+}
+
+report_edits() {
+  edited=$(git status --porcelain)
+  [ -n "$edited" ] || return 0
+  printf 'STOPPED: that command changed files:\n%s\n' "$edited"
+  return 1
 }
 
 main

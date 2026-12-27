@@ -61,6 +61,7 @@ def test_reports_a_workspace_that_cannot_be_read(rust: TemporaryRepo) -> None:
     rust.write("app/Cargo.toml", "[\n")
     rust.write("app/src/lib.rs", RUST + "pub fn small() {}\n")
     assert "cargo clippy in ./app/src/ could not run: " in read_notice(rust.finish())
+    rust.commit()
     result = rust.push("git push")
     assert result.returncode == 2
     assert "cargo clippy in ./app/src/ could not run: " in result.stderr

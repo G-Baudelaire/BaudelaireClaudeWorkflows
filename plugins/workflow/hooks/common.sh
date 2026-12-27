@@ -13,13 +13,15 @@ load_config() {
   private=$(dirname "$git_folder")/.claude.local
   config=$private/checks.sh
   [ -f "$config" ] || return
-  unset checks push_checks quick_checks team_pipeline install_command
+  unset base checks push_checks quick_checks team_pipeline install_command
+  config_error=$(sh -n "$config" 2>&1) || return 0
   . "$config"
   return 0
 }
 
 require_current_config() {
   load_config || { echo "There is no .claude.local/checks.sh" >&2; return 1; }
+  [ -z "$config_error" ] || { echo "$config_error" >&2; return 1; }
   ! uses_old_names || { explain_old_names >&2; return 1; }
 }
 
@@ -57,7 +59,7 @@ explain_not_run() {
   echo "$1 could not run${reason:+: $reason}" >&2
 }
 
-block_on_skipped() { grep -v '^TypeScript skipped ' "$work/skipped" >> "$work/failed"; }
+count_skipped_as_failed() { cat "$work/skipped" >> "$work/failed"; }
 
 find_similar() {
   tools=$CLAUDE_PLUGIN_DATA/tools

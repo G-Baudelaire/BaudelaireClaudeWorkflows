@@ -243,11 +243,9 @@ def test_the_script_does_nothing_before_setup(small_repo: TemporaryRepo) -> None
 def test_a_worktree_shares_the_saved_vectors(
     small_repo: TemporaryRepo, tmp_path: Path
 ) -> None:
-    ticket = tmp_path / "ticket"
-    small_repo.git("worktree", "add", "-q", "-b", "ticket", str(ticket))
-    small_repo.path = ticket
-    small_repo.write("deck.py", READ_DECK)
-    small_repo.write("notes.py", LOAD_DECK)
-    assert list_pairs(small_repo.find_similar())
+    ticket = small_repo.add_worktree(tmp_path / "ticket")
+    ticket.write("deck.py", READ_DECK)
+    ticket.write("notes.py", LOAD_DECK)
+    assert list_pairs(ticket.find_similar())
     assert small_repo.vectors.exists()
-    assert not (ticket / ".claude.local").exists()
+    assert not (ticket.path / ".claude.local").exists()

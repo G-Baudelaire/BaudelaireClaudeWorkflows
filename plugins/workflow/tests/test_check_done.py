@@ -108,7 +108,7 @@ def test_runs_again_only_after_a_change(repo: TemporaryRepo, tmp_path: Path) -> 
     repo.configure(f"echo run >> {log}")
     assert_silent(repo.finish())
     assert not log.exists()
-    repo.write("a.md", "a\n")
+    repo.delete("old.json")
     assert_silent(repo.finish())
     assert_silent(repo.finish())
     assert log.read_text() == "run\n"
@@ -134,7 +134,7 @@ def test_lists_new_suppressions_once_without_blocking(repo: TemporaryRepo) -> No
 def test_pauses_without_progress(repo: TemporaryRepo) -> None:
     repo.remove_tools()
     repo.configure("echo 5 failed; exit 1")
-    repo.write("a.md", "a\n")
+    repo.delete("old.json")
     active = (False, True, False, True, True)
     results = [repo.finish(stop_hook_active=each) for each in active]
     assert [result.returncode for result in results] == [2, 2, 2, 2, 0]
@@ -148,7 +148,7 @@ def test_gives_a_notice_every_time_about_an_old_name(
     repo: TemporaryRepo, setting: str
 ) -> None:
     repo.configure_old_name(setting)
-    repo.write("tests/a.md", "a\n")
+    repo.delete("old.json")
     assert repo.save_unless_passed()
     for _ in range(2):
         result = repo.finish()
@@ -159,8 +159,59 @@ def test_gives_a_notice_every_time_about_an_old_name(
 def test_mentions_an_old_name_when_checks_fail(repo: TemporaryRepo) -> None:
     repo.remove_tools()
     repo.configure_old_name("quick_checks='echo bad style; exit 1'\nchecks=''")
-    repo.write("a.md", "a\n")
+    repo.delete("old.json")
     results = [repo.finish(stop_hook_active=each) for each in (False, True, True)]
     assert [result.returncode for result in results] == [2, 2, 0]
     assert "run /workflow:setup" in results[0].stderr
     assert "run /workflow:setup" in results[-1].stdout
+
+
+def test_runs_the_quick_checks_when_files_are_only_deleted(repo: TemporaryRepo) -> None:
+    repo.configure("echo bad style; exit 1")
+    repo.delete("old.json")
+    assert "bad style" in repo.finish().stderr
+    repo.commit()
+    assert "bad style" in repo.finish().stderr
+
+
+def test_skips_commands_for_changed_files_when_there_are_none(
+    repo: TemporaryRepo,
+) -> None:
+    repo.configure(
+        "echo checks everything $changed; exit 1", "echo b ${changed}; exit 1"
+    )
+    repo.delete("old.json")
+    assert_silent(repo.finish())
+
+
+@pytest.mark.parametrize(
+    "config, reason",
+    [
+        ("base=trunk\n", "No commit is shared with trunk"),
+        ("base=main\nquick_checks='make lint\n", "Correct this mistake in the config"),
+    ],
+)
+def test_gives_a_notice_when_the_config_cannot_be_used(
+    repo: TemporaryRepo, config: str, reason: str
+) -> None:
+    _ = repo.config.write_text(config)
+    result = repo.finish()
+    assert result.returncode == 0
+    assert reason in read_notice(result)
+
+
+def test_still_runs_the_quick_checks_without_a_base_branch(repo: TemporaryRepo) -> None:
+    _ = repo.config.write_text("base=trunk\nquick_checks='echo bad style; exit 1'\n")
+    repo.write("a.md", "a\n")
+    assert "bad style" in repo.finish().stderr
+
+
+def test_counts_the_attempts_of_each_session_separately(repo: TemporaryRepo) -> None:
+    repo.configure("echo bad style; exit 1")
+    repo.delete("old.json")
+    results = [
+        repo.finish(session_id=session, stop_hook_active=active).returncode
+        for active in (False, True)
+        for session in ("one", "two")
+    ]
+    assert results == [2, 2, 2, 2]

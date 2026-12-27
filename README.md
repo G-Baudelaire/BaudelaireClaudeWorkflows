@@ -65,10 +65,13 @@ In a repo you have just cloned, install its dependencies, check out the main bra
 - Python types are checked with basedpyright, which needs the project's packages in `.venv`.
 - TypeScript is checked by its compiler in strict mode, using the nearest `tsconfig.json`. It needs the project's packages in `node_modules`, and skips files that the config leaves out.
 - A check that can't run, such as a missing tool or a Python repo without a `.venv`, is only a notice when Claude or a subagent finishes, but it blocks a push. Both say which check and why. Setup warns about missing packages. TypeScript files that the config leaves out don't block a push.
+- A mistake in `checks.sh`, or a `base` branch that can't be found, gives a notice at finish, blocks a push, and is reported by the merge check and the review instead of "nothing failed".
+- A branch that only deletes files gets the team's commands, apart from those that use `$changed`, since there are no files to give them.
 - Missing type hints are reported even when types can't be checked.
 - Code that passed when Claude finished isn't checked again on a push, apart from secrets in commits and the team pipeline.
 - Pushes by subagents and from worktrees are checked in the same way. Your own pushes from a terminal are not checked.
-- Claude pauses after 3 attempts without progress, or 10 in total. A subagent stops at the same limits, and its work stays where it is.
+- Claude can push only the commit checked out in the folder it works in, with everything committed in an earlier command, since the checks read the files there. It is told to push another worktree or branch from its own folder. `git push --all`, `--mirror` and tags on unchecked commits are refused too. Deleting a remote branch sends no code, so it isn't checked.
+- Claude pauses after 3 attempts without progress, or 10 in total. Each session is counted separately. A subagent stops at the same limits, and its work stays where it is.
 - `/workflow:implement-spec` doesn't merge work that fails. One fresh subagent takes over the ticket in the same worktree, and if that gets stuck too, Claude asks you. Tickets that it doesn't block carry on, and unmerged worktrees are kept. Checks that couldn't run don't stop a merge, but are listed in the final report.
 - Subagents that changed nothing, such as reviewers, finish without checks. The code is compared with how it was when the subagent started, so edits made by others in the same folder count too.
 - New suppressions and changed linter settings are listed when Claude finishes, but don't block it.

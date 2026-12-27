@@ -11,11 +11,11 @@ main() {
   read_event
   enter_event_folder && load_config && enter_repo || exit 0
   find_changes
-  [ -n "$changed" ] || exit 0
+  has_changes || exit 0
   make_work_folder || exit 1
   needs_checks || { mark_done; exit 0; }
   run_checks
-  ! is_pushing || block_on_skipped
+  ! is_pushing || count_skipped_as_failed
   if [ -s "$work/failed" ]; then report_failures; else report_success; fi
 }
 
@@ -26,7 +26,8 @@ needs_checks() {
 
 run_checks() {
   note_old_names >> "$work/skipped"
-  run_my_checks
+  explain_unready >> "$work/skipped"
+  [ -z "$commit" ] || [ -z "$changed" ] || run_my_checks
   run_quick_checks
 }
 
@@ -76,7 +77,7 @@ check_python_types() {
 
 check_typescript_types() {
   files=$(printf '%s\n' "$changed" | grep -E '\.[cm]?tsx?$') || return
-  "$hooks/new-typescript-problems.sh" "$commit" $files
+  "$hooks/new-typescript-problems.sh" "$commit" "$work/left_out" $files
 }
 
 report_failures() {
@@ -89,6 +90,12 @@ report_failures() {
   exit 0
 }
 
+may_continue() {
+  failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
+  is_pushing || [ "$(read_field .hook_event_name)" = Review ] ||
+    "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)" "$(read_field '.agent_id // .session_id')"
+}
+
 send_back() {
   reason="Fix these first:
 $(cat "$work/failed")"
@@ -96,21 +103,12 @@ $(cat "$work/failed")"
   jq -n --arg reason "$reason" '{decision: "block", reason: $reason}'
 }
 
-may_continue() {
-  failures=$(awk '{ total += $1 } END { print total }' "$work/counts")
-  is_pushing || [ "$(read_field .hook_event_name)" = Review ] || "$hooks/may-retry.sh" "$failures" "$(read_field .stop_hook_active)" "$(read_field .agent_id)"
-}
-
 report_success() {
-  if [ -s "$work/skipped" ]; then
-    notice="Workflow checks skipped:
-$(cat "$work/skipped")
-"
-  else
-    save_result
-    mark_done
-  fi
-  notice=${notice:-}$(list_silenced)
+  not_run=$(cat "$work/skipped" "$work/left_out" 2> /dev/null)
+  [ -n "$not_run" ] || { save_result; mark_done; }
+  notice=$(printf '%s' "${not_run:+Workflow checks skipped:
+$not_run
+}"; list_silenced)
   [ -z "$notice" ] || jq -n --arg notice "$notice" '{systemMessage: $notice}'
 }
 

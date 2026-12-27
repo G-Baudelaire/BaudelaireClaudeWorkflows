@@ -6,7 +6,7 @@ already_passed() {
 
 save_result() { echo "$code" > "$passed"; }
 
-forget_result() { code= started=; }
+forget_result() { code=; }
 
 describe_code() {
   echo "$commit"

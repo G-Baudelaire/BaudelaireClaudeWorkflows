@@ -43,7 +43,6 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git *)",
             "command": "sh",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/check-push.sh"

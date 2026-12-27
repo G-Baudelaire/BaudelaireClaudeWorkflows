@@ -211,7 +211,7 @@
           "commands": [
             "install_command"
           ],
-          "fails": "The subagent stops and reports the command and its output.",
+          "fails": "The subagent stops and reports the command and its output. It repeats that report if the finish checks send it back.",
           "next": [
             {
               "to": "spec-build",
@@ -258,11 +258,11 @@
           "row": 5,
           "kind": "check",
           "title": "The merge gate",
-          "runs": "One ticket at a time, Claude makes sure the branch holds the latest integration branch, then runs the finish checks again in the ticket's worktree. It is quick if they have already passed.",
+          "runs": "One ticket at a time, Claude makes sure the branch holds the latest integration branch, then runs the finish checks again in the ticket's worktree. Work that only deletes files is checked too. It is quick if they have already passed.",
           "commands": [
             "quick_checks"
           ],
-          "fails": "Work that fails, isn't committed or isn't finished is not merged. A check that can't run doesn't stop a merge, but is kept for the final report.",
+          "fails": "Work that fails, isn't committed or isn't finished is not merged. A check that can't run doesn't stop a merge, but is kept for the final report. That includes a mistake in `checks.sh`, or a base branch that can't be found.",
           "next": [
             {
               "to": "spec-merge",
@@ -299,7 +299,7 @@
           "row": 4,
           "kind": "fix",
           "title": "A fresh subagent takes over",
-          "runs": "It carries on in the same worktree and keeps the work done so far. It is told what failed, and faces the same finish checks and merge gate. If the first subagent changed nothing and its worktree is gone, it starts in a new one.",
+          "runs": "It carries on in the same worktree and keeps the work done so far. It is told what failed, and your answer if you gave one, and faces the same finish checks and merge gate. If the first subagent changed nothing and its worktree is gone, it starts in a new one, where packages are installed first.",
           "next": [
             {
               "to": "spec-build"
@@ -312,11 +312,15 @@
           "row": 6,
           "kind": "ask",
           "title": "Claude asks you",
-          "runs": "You are told what still fails, and the worktree and branch where the work is. Tickets that this one blocks wait for your answer. The others carry on.",
+          "runs": "You are told what still fails, and the worktree and branch where the work is. Tickets that this one blocks wait for your answer. The others carry on. Your answer goes to another takeover, unless you say to leave the ticket.",
           "next": [
             {
               "to": "spec-more",
               "label": "Others carry on"
+            },
+            {
+              "to": "spec-takeover",
+              "label": "Answered"
             }
           ]
         },
@@ -419,7 +423,7 @@
           "kind": "start",
           "title": "Claude is about to finish",
           "runs": "The finish checks start by themselves each time Claude ends its turn.",
-          "fails": "They don't run in a session started with `CODING_STANDARDS=off`, or in a repo where `/workflow:setup` hasn't been run.",
+          "fails": "They don't run in a session started with `CODING_STANDARDS=off`, or in a repo where `/workflow:setup` hasn't been run. A mistake in `checks.sh`, or a base branch that can't be found, gives a notice that says why the checks could not run.",
           "next": [
             {
               "to": "finish-needed"
@@ -432,7 +436,7 @@
           "row": 2,
           "kind": "question",
           "title": "Is there anything to check?",
-          "runs": "The checks cover every file changed since the branch left the base branch, committed or not. Code that has already passed isn't checked again.",
+          "runs": "The checks cover everything changed since the branch left the base branch, committed or not. Code that has already passed isn't checked again.",
           "fails": "A config that uses the old setting names is reported every time, until you run `/workflow:setup`.",
           "next": [
             {
@@ -451,7 +455,7 @@
           "row": 2,
           "kind": "good",
           "title": "Claude finishes at once",
-          "runs": "There are no changed files to check, or this exact code has already passed.",
+          "runs": "Nothing has changed on the branch, or this exact code has already passed.",
           "next": []
         },
         {
@@ -460,7 +464,7 @@
           "row": 3,
           "kind": "check",
           "title": "Your checks",
-          "runs": "New problems only: long functions, deep nesting, comments, JSON layout, missing type hints, type problems, secrets and vulnerable dependencies.",
+          "runs": "New problems only: long functions, deep nesting, comments, JSON layout, missing type hints, type problems, secrets and vulnerable dependencies. When the branch only deletes files, there is nothing here to check.",
           "fails": "The problems are noted, and the team's quick checks still run, so that Claude gets everything together.",
           "next": [
             {
@@ -474,7 +478,7 @@
           "row": 4,
           "kind": "check",
           "title": "The team's quick checks",
-          "runs": "Each command runs from the top folder of the repo. They wait while the only uncommitted changes are tests, so that Claude can stop on a failing test it has just written.",
+          "runs": "Each command runs from the top folder of the repo. They wait while the only uncommitted changes are tests, so that Claude can stop on a failing test it has just written. When the branch only deletes files, the commands that use `$changed` are left out.",
           "commands": [
             "quick_checks"
           ],
@@ -510,7 +514,7 @@
           "row": 5,
           "kind": "question",
           "title": "Any attempts left?",
-          "runs": "Claude pauses after 3 attempts without progress, or 10 in total. Progress means fewer problems than at any point so far.",
+          "runs": "Claude pauses after 3 attempts without progress, or 10 in total. Progress means fewer problems than at any point so far. Each session's attempts are counted separately.",
           "fails": "With no attempts left, Claude pauses.",
           "next": [
             {
@@ -648,7 +652,7 @@
           "row": 3,
           "kind": "good",
           "title": "It reports back at once",
-          "runs": "Subagents that changed nothing, such as reviewers, aren't checked, even when the branch has problems. Nor is code that has already passed.",
+          "runs": "Subagents that changed nothing, such as reviewers, aren't checked, even when the branch has problems. Nor is code that has already passed. Deleting a file counts as a change.",
           "next": []
         },
         {
@@ -657,7 +661,7 @@
           "row": 4,
           "kind": "check",
           "title": "Your checks",
-          "runs": "The same checks as when Claude finishes. They cover everything the branch changed, including work already committed.",
+          "runs": "The same checks as when Claude finishes. They cover everything the branch changed, including work already committed. When it only deletes files, there is nothing here to check.",
           "fails": "The problems are noted, and the team's quick checks still run.",
           "next": [
             {
@@ -897,8 +901,8 @@
           "row": 1,
           "kind": "start",
           "title": "Claude runs git push",
-          "runs": "The push is held while the checks run. It is the same for a subagent, and in a worktree.",
-          "fails": "Nothing is checked in a session started with `CODING_STANDARDS=off`, or in a repo where `/workflow:setup` hasn't been run. The checks cover the folder Claude is in, even if the command pushes from another one.",
+          "runs": "The push is held while the checks run. It is the same for a subagent, and in a worktree. Deleting a remote branch sends no code, so it goes ahead unchecked.",
+          "fails": "Nothing is checked in a session started with `CODING_STANDARDS=off`, or in a repo where `/workflow:setup` hasn't been run.",
           "next": [
             {
               "to": "push-ready"
@@ -911,7 +915,7 @@
           "row": 2,
           "kind": "question",
           "title": "Can the push be checked?",
-          "runs": "The commit must be made in an earlier command. The config must have no mistakes or old setting names, and the branch must share a commit with the base branch.",
+          "runs": "Everything must be committed, in an earlier command, because the checks read the files in the folder. Claude can push only the commit checked out in the folder it works in, not another worktree or branch. The config must have no mistakes or old setting names, and the branch must share a commit with the base branch.",
           "fails": "The push is blocked before any check runs.",
           "next": [
             {
@@ -930,7 +934,7 @@
           "row": 2,
           "kind": "fix",
           "title": "Blocked: not ready",
-          "runs": "Claude is told what to put right, such as committing first or running `/workflow:setup`.",
+          "runs": "Claude is told what to put right, such as committing first, pushing another branch from its own worktree, or running `/workflow:setup`.",
           "next": [
             {
               "to": "push-start",
@@ -944,7 +948,7 @@
           "row": 3,
           "kind": "question",
           "title": "Are the finish checks needed?",
-          "runs": "They aren't when this exact code has already passed, or when the branch leaves no changed files to check, such as when it only deletes some.",
+          "runs": "They aren't when this exact code has already passed, or when nothing has changed since the branch left the base branch. A branch that only deletes files still needs them.",
           "fails": "If they are needed, they must all pass and all be able to run.",
           "next": [
             {
@@ -977,7 +981,7 @@
           "row": 4,
           "kind": "check",
           "title": "Your checks",
-          "runs": "The same checks as when Claude finishes.",
+          "runs": "The same checks as when Claude finishes. When the branch only deletes files, there is nothing here to check.",
           "fails": "The problems are noted, and the next step still runs.",
           "next": [
             {
@@ -991,7 +995,7 @@
           "row": 5,
           "kind": "check",
           "title": "The team's quick checks",
-          "runs": "They run here only when there is no team pipeline, so that nothing runs twice. Then they run even if the only uncommitted changes are tests.",
+          "runs": "They run here only when there is no team pipeline, so that nothing runs twice.",
           "commands": [
             "quick_checks"
           ],
