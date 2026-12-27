@@ -19,7 +19,7 @@ main() {
 
 find_checker() {
   checker=$CLAUDE_PLUGIN_DATA/tools/node_modules/.bin/basedpyright
-  "$checker" --version > /dev/null 2>&1 || { echo "basedpyright could not run" >&2; return 1; }
+  [ -x "$checker" ] || { echo "basedpyright could not run" >&2; return 1; }
 }
 
 find_packages() {

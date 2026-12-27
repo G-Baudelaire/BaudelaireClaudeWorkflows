@@ -22,3 +22,9 @@ def test_retries_until_progress_stops(
         for number, failing in enumerate(failures)
     ]
     assert results == retried
+
+
+def test_counts_again_after_a_new_message(repo: TemporaryRepo) -> None:
+    continuing = [False, True, False, True, True]
+    results = [repo.may_retry(5, each) for each in continuing]
+    assert results == [True, True, True, True, False]

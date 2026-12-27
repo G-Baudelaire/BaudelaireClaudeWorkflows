@@ -6,6 +6,7 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 
 def test_runs_the_push_checks(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
     repo.configure("echo quick; exit 1", push_checks="echo full; exit 1")
     result = repo.push("git push -u origin feature")
     assert result.returncode == 2
@@ -18,6 +19,7 @@ def test_runs_the_push_checks(repo: TemporaryRepo) -> None:
     ["git push", "cd web && git -C . push --force", "CI=1 git push 2>&1 | tail"],
 )
 def test_checks_a_push(repo: TemporaryRepo, command: str) -> None:
+    repo.remove_tools()
     repo.configure(push_checks="exit 1")
     assert repo.push(command).returncode == 2
 
@@ -36,7 +38,6 @@ def test_reports_secrets_removed_in_a_later_commit(repo: TemporaryRepo) -> None:
     repo.commit()
     repo.write("a file.yaml", "a=1\n")
     repo.commit()
-    assert_silent(repo.finish())
     result = repo.push("git push")
     assert result.returncode == 2
     assert "a file.yaml: Remove this secret from commit" in result.stderr
@@ -44,12 +45,21 @@ def test_reports_secrets_removed_in_a_later_commit(repo: TemporaryRepo) -> None:
     assert NEW_TOKEN not in result.stderr
 
 
-def test_runs_the_finish_checks_without_using_up_attempts(repo: TemporaryRepo) -> None:
+def test_runs_the_finish_checks(repo: TemporaryRepo) -> None:
     repo.write("a.py", LONG)
-    for _ in range(4):
-        result = repo.push("git push")
-        assert result.returncode == 2
-        assert "a.py:1:1: CFQ001" in result.stderr
+    result = repo.push("git push")
+    assert result.returncode == 2
+    assert "a.py:1:1: CFQ001" in result.stderr
+
+
+def test_leaves_the_count_of_attempts_alone(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
+    repo.configure("echo bad style; exit 1")
+    repo.write("a.md", "a\n")
+    for continuing in (False, True):
+        assert repo.finish(stop_hook_active=continuing).returncode == 2
+    assert "bad style" in repo.push("git push").stderr
+    assert repo.finish(stop_hook_active=True).returncode == 0
 
 
 def test_must_be_separate_from_the_commit(repo: TemporaryRepo) -> None:

@@ -6,6 +6,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from typing import TypedDict, cast
 
+GIT = subprocess.check_output(["git", "--exec-path"], text=True).strip()
 HOOKS = Path(__file__).parents[1] / "hooks"
 SETUP = HOOKS.parent / "skills" / "setup"
 
@@ -22,7 +23,12 @@ class TemporaryRepo:
         self.config: Path = path / ".claude.local" / "checks.sh"
         self.vectors: Path = path / ".claude.local" / "functions.db"
         self.settings: Path = path / ".claude" / "settings.local.json"
-        data = {"CLAUDE_PLUGIN_DATA": str(plugin_data), "CODING_STANDARDS": "on"}
+        data = {
+            "CLAUDE_PLUGIN_DATA": str(plugin_data),
+            "CODING_STANDARDS": "on",
+            "NODE_COMPILE_CACHE": str(plugin_data / "node"),
+            "PATH": f"{GIT}:{os.environ['PATH']}",
+        }
         self.env: dict[str, str] = {**os.environ, **data}
 
     def configure(self, *checks: str, push_checks: str = "") -> None:
@@ -69,6 +75,43 @@ class TemporaryRepo:
         arguments = [str(failures), str(continuing).lower()]
         return self.run("sh", HOOKS / "may-retry.sh", *arguments).returncode == 0
 
+    def lint(self, file: str, *files: str) -> CompletedProcess[str]:
+        return self.run(HOOKS / "new-problems.sh", "main", file, *files)
+
+    def check_types(self, file: str, *files: str) -> CompletedProcess[str]:
+        return self.run(HOOKS / "new-type-problems.sh", "origin/main", file, *files)
+
+    def check_typescript(self, file: str, *files: str) -> CompletedProcess[str]:
+        return self.run(
+            HOOKS / "new-typescript-problems.sh", "origin/main", file, *files
+        )
+
+    def check_security(self, file: str, *files: str) -> CompletedProcess[str]:
+        return self.run(HOOKS / "new-security-problems.sh", "origin/main", file, *files)
+
+    def check_rust(self, workspace: str) -> CompletedProcess[str]:
+        return self.run(HOOKS / "new-rust-problems.sh", "origin/main", workspace)
+
+    def list_changed(self) -> str:
+        return self.run_step('printf "%s" "$changed"').stdout
+
+    def list_silenced(self) -> str:
+        return self.run_step("list_silenced").stdout
+
+    def run_team_checks(self) -> CompletedProcess[str]:
+        show = 'touch "$work/skipped" "$work/failed"; cat "$work/skipped"; cat "$work/failed" >&2'
+        return self.run_step(f"run_quick_checks; {show}")
+
+    def passed_before(self) -> bool:
+        step = "already_passed || { save_result; exit 1; }"
+        return self.run_step(step).returncode == 0
+
+    def run_step(self, step: str) -> CompletedProcess[str]:
+        names = ["common", "changes", "saved-result", "team-checks"]
+        load = "\n".join(f'. "{HOOKS}/{name}.sh"' for name in names)
+        prepare = "load_config; enter_repo; find_changes; make_work_folder"
+        return self.run("sh", "-c", f"{load}\n{prepare}\n{step}")
+
     def write_page(self) -> CompletedProcess[str]:
         return self.run("sh", SETUP / "write-page.sh")
 
@@ -104,7 +147,7 @@ class TemporaryRepo:
         (self.path / ".venv").symlink_to(folder)
 
     def start_branch(self) -> None:
-        self.git("init", "-q", "-b", "main")
+        self.git("init", "-q", "--template=", "-b", "main")
         self.commit()
         self.git("update-ref", "refs/remotes/origin/main", "main")
         self.git("checkout", "-q", "-b", "feature")
@@ -122,12 +165,12 @@ class TemporaryRepo:
         self.git(*identity, "commit", "-q", "-m", "change")
 
     def git(self, *arguments: str) -> None:
-        _ = subprocess.run(["git", *arguments], cwd=self.path, check=True)
+        _ = subprocess.run([f"{GIT}/git", *arguments], cwd=self.path, check=True)
 
     def find_commit(self, name: str) -> str:
-        command = ["git", "rev-parse", name]
+        command = [f"{GIT}/git", "rev-parse", name]
         return subprocess.check_output(command, cwd=self.path, text=True).strip()
 
     def list_untracked(self) -> str:
-        command = ["git", "status", "--short"]
+        command = [f"{GIT}/git", "status", "--short"]
         return subprocess.check_output(command, cwd=self.path, text=True)

@@ -9,21 +9,30 @@ def test_reports_everything_at_once(repo: TemporaryRepo) -> None:
     repo.configure("echo bad style; exit 1")
     repo.write("a.py", LONG + "import os  # noqa\n")
     repo.write("ruff.toml", "")
-    for _ in range(4):
-        output = repo.review().stdout
-        assert output.startswith(f"Branch point: {repo.find_commit('main')}")
-        assert "a.py:1:1: CFQ001" in output
-        assert "bad style" in output
-        assert output.count("a.py: # noqa") == 1
-        assert "Linter settings changed on this branch:\nruff.toml" in output
+    output = repo.review().stdout
+    assert output.startswith(f"Branch point: {repo.find_commit('main')}")
+    assert "a.py:1:1: CFQ001" in output
+    assert "bad style" in output
+    assert output.count("a.py: # noqa") == 1
+    assert "Linter settings changed on this branch:\nruff.toml" in output
+
+
+def test_leaves_the_count_of_attempts_alone(repo: TemporaryRepo) -> None:
+    repo.remove_tools()
+    repo.configure("echo bad style; exit 1")
+    repo.write("a.md", "a\n")
+    for continuing in (False, True):
+        assert repo.finish(stop_hook_active=continuing).returncode == 2
+    assert "bad style" in repo.review().stdout
+    assert repo.finish(stop_hook_active=True).returncode == 0
 
 
 def test_lists_silenced_checks_even_after_they_passed(repo: TemporaryRepo) -> None:
-    repo.write("a.py", "import os  # noqa\n")
+    repo.write("a.rs", "#![allow(dead_code)]\n")
     for _ in range(2):
         output = repo.review().stdout
         assert "Finish checks: nothing failed" in output
-        assert output.count("a.py: # noqa") == 1
+        assert output.count("a.rs: #![allow(dead_code)]") == 1
     assert_silent(repo.finish())
 
 

@@ -1,4 +1,5 @@
 import fcntl
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -11,8 +12,14 @@ CACHE = Path.home() / ".cache" / "coding-standards-tests"
 
 
 @pytest.fixture
-def repo(tmp_path: Path, plugin_data: Path) -> TemporaryRepo:
-    repo = TemporaryRepo(tmp_path / "repo", plugin_data)
+def repo(tmp_path: Path, prepared_repo: Path, plugin_data: Path) -> TemporaryRepo:
+    path = shutil.copytree(prepared_repo, tmp_path / "repo", symlinks=True)
+    return TemporaryRepo(path, plugin_data)
+
+
+@pytest.fixture(scope="session")
+def prepared_repo(tmp_path_factory: pytest.TempPathFactory, plugin_data: Path) -> Path:
+    repo = TemporaryRepo(tmp_path_factory.mktemp("prepared") / "repo", plugin_data)
     repo.write("old.py", OLD)
     repo.write("old.json", '{"a": {"b": 1}}\n')
     repo.write("old.env", OLD_TOKEN)
@@ -21,7 +28,7 @@ def repo(tmp_path: Path, plugin_data: Path) -> TemporaryRepo:
     repo.write("tsconfig.json", "{}\n")
     repo.link_packages(plugin_data / "tools" / "python")
     repo.start_branch()
-    return repo
+    return repo.path
 
 
 @pytest.fixture(scope="session")
