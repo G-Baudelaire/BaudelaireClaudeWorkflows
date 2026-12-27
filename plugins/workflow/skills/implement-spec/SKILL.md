@@ -51,7 +51,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 ## Stuck tickets
 
-A stuck ticket gets one **takeover**: a fresh **implementer subagent** that carries on in the same worktree.
+Every stuck ticket gets one **takeover**, even when the failure looks impossible to fix: a fresh **implementer subagent** that carries on in the same worktree. Ask the user only after it.
 
 1. Call EnterWorktree with the ticket's worktree as `path`. A subagent starts in the folder you are in, and its finish checks run there.
 2. Start the subagent in the background with no `isolation`. Point it to the ticket and the spec, and give it the output of the merge gate. It keeps the work already there, committed or not, fixes what fails, finishes the ticket, commits, and merges the integration branch tip. The packages are already installed.
