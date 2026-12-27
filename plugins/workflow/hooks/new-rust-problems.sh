@@ -3,6 +3,7 @@ set -eu
 hooks=$(cd "$(dirname "$0")" && pwd)
 standards=$(cd "$hooks/../standards" && pwd)
 . "$hooks/common.sh"
+. "$hooks/problems.sh"
 
 main() {
   commit=$1
@@ -39,8 +40,8 @@ list_problems() {
 }
 
 save_old_problems() {
-  mkdir -p "$cache" "$work/old"
-  git archive "$commit" | tar -x -C "$work/old"
+  mkdir -p "$cache"
+  copy_old_code "$commit"
   if [ -f "$work/old/$workspace/Cargo.toml" ]; then
     CARGO_TARGET_DIR=$work/target find_problems "$work/old/$workspace" > "$work/problems"
   fi

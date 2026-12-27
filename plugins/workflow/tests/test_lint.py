@@ -7,6 +7,12 @@ from plugins.workflow.tests.temporary_repo import TemporaryRepo
 NESTED = "def run():\n if a:\n  for x in y:\n   while b:\n    c()\n"
 INNER = "def run() -> None:\n    def inner():\n        print()\n\n    inner()\n"
 NESTED_TS = "if (a) { if (b) { if (c) { d(); } } }\n"
+OLD_TS = "export function old() {\n  return 1;\n}\n"
+NEW_TS = OLD_TS.replace("old()", "old(): number") + OLD_TS.replace("old", "fresh")
+OLD_PY = "def old(size) -> None:\n    print(size)\n"
+NEW_PY = (
+    OLD_PY.replace("size)", "size: int)", 1) + "\n\n" + OLD_PY.replace("old", "fresh")
+)
 
 
 @pytest.mark.parametrize(
@@ -112,3 +118,29 @@ def test_points_at_the_new_line_among_identical_problems(repo: TemporaryRepo) ->
     errors = repo.finish().stderr
     assert "old.py:1:11: unannotated-parameter" in errors
     assert "old.py:5" not in errors
+
+
+@pytest.mark.parametrize(
+    "name, old, new, expected",
+    [
+        ("a.ts", OLD_TS, NEW_TS, "a.ts:4:8: Missing return type"),
+        ("a.py", OLD_PY, NEW_PY, "a.py:5:11: unannotated-parameter"),
+    ],
+)
+def test_reports_a_new_untyped_function_when_an_old_one_is_typed(
+    repo: TemporaryRepo, name: str, old: str, new: str, expected: str
+) -> None:
+    repo.add_to_main(name, old)
+    repo.write(name, new)
+    assert expected in repo.finish().stderr
+
+
+def test_points_at_the_new_function_when_the_old_one_changed(
+    repo: TemporaryRepo,
+) -> None:
+    repo.add_to_main("a.py", OLD_PY)
+    changed = OLD_PY.replace("size)", "size, more: int)", 1)
+    repo.write("a.py", OLD_PY.replace("old", "fresh") + "\n\n" + changed)
+    errors = repo.finish().stderr
+    assert "a.py:1:11: unannotated-parameter" in errors
+    assert "a.py:5:9: unannotated-parameter" not in errors

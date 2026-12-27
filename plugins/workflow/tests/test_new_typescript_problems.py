@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from pathlib import Path
 
 import pytest
 
@@ -139,3 +140,99 @@ def test_ignores_options_that_print_extra_output(repo: TemporaryRepo) -> None:
     repo.write("size.ts", SIZE)
     repo.write("a.ts", 'import { size } from "./size";\nconsole.log(size);\n')
     assert_silent(repo.finish())
+
+
+def test_reports_a_problem_caused_by_a_changed_sibling_package(
+    repo: TemporaryRepo,
+) -> None:
+    (repo.path / "node_modules" / "@m").mkdir()
+    (repo.path / "node_modules" / "@m" / "lib").symlink_to("../../lib")
+    repo.add_to_main("lib/index.ts", SIZE)
+    use = 'import { size } from "@m/lib";\nexport const width: number = size;\n'
+    repo.add_to_main("app/a.ts", use)
+    repo.write("lib/index.ts", SIZE.replace("number = 1", 'string = "1"'))
+    repo.write("app/a.ts", use + "console.log(width);\n")
+    assert f"app/a.ts:2: {WRONG_TYPE}" in repo.finish().stderr
+
+
+def test_reports_a_crash_without_saving_the_result(
+    repo: TemporaryRepo, tmp_path: Path
+) -> None:
+    _ = (tmp_path / "node").write_text("#!/bin/sh\nexit 134\n")
+    (tmp_path / "node").chmod(0o755)
+    repo.env["PATH"] = f"{tmp_path}:{repo.env['PATH']}"
+    repo.write("a.ts", WRONG)
+    result = repo.finish()
+    assert "TypeScript could not run" in read_notice(result)
+    assert not (repo.path / ".git" / "coding-standards-passed").exists()
+
+
+def test_checks_declaration_files(repo: TemporaryRepo) -> None:
+    repo.write("a.d.ts", "export declare const a: Missing;\n")
+    assert "a.d.ts:1: Cannot find name 'Missing'." in repo.finish().stderr
+
+
+def test_checks_types_when_the_team_turns_them_off(repo: TemporaryRepo) -> None:
+    write_config(repo, "tsconfig.json", {"compilerOptions": {"noCheck": True}})
+    repo.write("a.ts", WRONG)
+    assert f"a.ts:1: {WRONG_TYPE}" in repo.finish().stderr
+
+
+def test_accepts_importing_a_stylesheet(repo: TemporaryRepo) -> None:
+    repo.add_to_main("style.css", "a {}\n")
+    repo.write("a.ts", 'import "./style.css";\n')
+    assert_silent(repo.finish())
+
+
+def test_exempts_old_problems_that_involve_ignored_files(repo: TemporaryRepo) -> None:
+    repo.add_to_main(".gitignore", "node_modules\n.venv\nmade\n")
+    repo.write("made/size.ts", SIZE)
+    use = 'import { size } from "./made/size";\nexport const name: string = size;\n'
+    repo.add_to_main("a.ts", use)
+    repo.write("a.ts", use + "console.log(1);\n")
+    assert_silent(repo.finish())
+
+
+def test_exempts_old_problems_when_the_config_is_new(repo: TemporaryRepo) -> None:
+    repo.add_to_main("web/a.ts", WRONG)
+    repo.write("web/tsconfig.json", "{}\n")
+    repo.write("web/a.ts", WRONG + "console.log(1);\n")
+    result = repo.finish()
+    assert (result.returncode, result.stderr) == (0, "")
+
+
+def test_exempts_old_problems_that_involve_deleted_files(repo: TemporaryRepo) -> None:
+    repo.add_to_main("lib/size.ts", SIZE)
+    use = 'import { size } from "./lib/size";\n'
+    repo.add_to_main("a.ts", use + "export const name: string = size;\n")
+    (repo.path / "lib" / "size.ts").unlink()
+    (repo.path / "lib").rmdir()
+    repo.write("a.ts", WRONG + "export const name: string = size;\n")
+    errors = repo.finish().stderr
+    assert f"a.ts:1: {WRONG_TYPE}" in errors
+    assert "a.ts:2" not in errors
+
+
+def test_skips_a_project_with_packages_missing(repo: TemporaryRepo) -> None:
+    write_config(repo, "web/package.json", {"dependencies": {"express": "5"}})
+    write_config(repo, "web/tsconfig.json", {})
+    repo.write("web/a.ts", 'import express from "express";\nconsole.log(express);\n')
+    result = repo.finish()
+    assert result.returncode == 0
+    assert "TypeScript needs the packages for web/tsconfig.json" in read_notice(result)
+
+
+def test_follows_references_to_references(repo: TemporaryRepo) -> None:
+    middle = {"files": [], "references": [{"path": "./tsconfig.app.json"}]}
+    write_config(repo, "tsconfig.json", {**SOLUTION, "references": [{"path": "./b"}]})
+    write_config(repo, "b/tsconfig.json", middle)
+    write_config(repo, "b/tsconfig.app.json", {"include": ["../src"]})
+    repo.write("src/a.ts", WRONG)
+    assert f"src/a.ts:1: {WRONG_TYPE}" in repo.finish().stderr
+
+
+def test_checks_files_that_the_config_only_imports(repo: TemporaryRepo) -> None:
+    write_config(repo, "tsconfig.json", {"files": ["index.ts"]})
+    repo.write("index.ts", 'import "./a";\n')
+    repo.write("a.ts", WRONG)
+    assert f"a.ts:1: {WRONG_TYPE}" in repo.finish().stderr

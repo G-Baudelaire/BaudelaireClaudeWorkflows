@@ -8,22 +8,13 @@ main() {
   base=$1
   shift
   make_work_folder
-  copy_old_versions "$@"
+  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD)
+  printf '%s\n' "$@" | copy_old_files "$commit"
   "$hooks/lint.sh" "$@" > "$work/new.txt"
   (cd "$work/old" && "$hooks/lint.sh" "$@") > "$work/old.txt"
   read_problems "$work/old" < "$work/old.txt" > "$work/old.json"
   read_problems . < "$work/new.txt" > "$work/new.json"
   list_new_problems
-}
-
-copy_old_versions() {
-  mkdir "$work/old"
-  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD)
-  for file; do
-    git cat-file -e "$commit:$file" 2>/dev/null || continue
-    mkdir -p "$work/old/$(dirname "$file")"
-    git show "$commit:$file" > "$work/old/$file"
-  done
 }
 
 read_problems() {
