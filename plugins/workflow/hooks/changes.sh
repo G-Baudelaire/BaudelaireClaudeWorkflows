@@ -1,13 +1,28 @@
 find_changes() {
-  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD 2>/dev/null)
+  find_branch_point
   changed=$(list_changed "${commit:-HEAD}")
   export changed
 }
 
+find_branch_point() {
+  commit=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD 2>/dev/null)
+}
+
 list_changed() {
   git -c core.quotepath=off diff --name-only --diff-filter=d "$1"
-  git -c core.quotepath=off ls-files --others --exclude-standard
+  list_untracked
 }
+
+list_untracked() { git -c core.quotepath=off ls-files --others --exclude-standard -- . ':(exclude).claude/worktrees'; }
+
+has_changes() { [ -n "$changed" ] || ! git diff --quiet "$commit" 2>/dev/null; }
+
+explain_unready() {
+  [ -z "$config_error" ] || { echo "Correct this mistake in the config: $config_error"; return; }
+  [ -n "$commit" ] || echo "No commit is shared with ${base:-a base branch}. Fetch that branch, or correct base in $config"
+}
+
+list_uncommitted() { git status --porcelain -- . ':(exclude).claude/worktrees'; }
 
 list_silenced() {
   suppressed=$(find_new_suppressions)

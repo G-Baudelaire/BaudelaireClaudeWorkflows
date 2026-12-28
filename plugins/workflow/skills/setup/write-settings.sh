@@ -39,17 +39,23 @@ update_settings() {
 }
 
 merge_settings() {
-  jq -s --arg checks "$(list_simple_checks)" '
+  jq -s --arg checks "$(list_allowed_commands)" '
     def add_missing($rules): reduce $rules[] as $rule (. // []; if index([$rule]) then . else . + [$rule] end);
+    def drop_merge_checks: map(select(endswith("/hooks/check-merge.sh\" *)") | not));
     .[0] as $old | .[1] as $new
     | $old * $new
-    | .permissions.allow = ($old.permissions.allow | add_missing($new.permissions.allow + ($checks | split("\n") | map("Bash(\(.))"))))
+    | .permissions.allow = ($old.permissions.allow // [] | drop_merge_checks | add_missing($new.permissions.allow + ($checks | split("\n") | map("Bash(\(.))"))))
     | .permissions.ask = ($old.permissions.ask | add_missing($new.permissions.ask))
   ' "$settings" "$standards/settings.json"
 }
 
+list_allowed_commands() {
+  list_simple_checks
+  printf 'sh "%s/hooks/check-merge.sh" *\n' "${standards%/standards}"
+}
+
 list_simple_checks() {
-  printf '%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
+  printf '%s\n%s\n%s\n' "${quick_checks:-}" "${team_pipeline:-}" "${install_command:-}" | sed 's/ \$changed$/ :all/' | grep -vE '^$|[][$&|;<>()`*\\]' | sed 's/ :all$/ */'
 }
 
 main

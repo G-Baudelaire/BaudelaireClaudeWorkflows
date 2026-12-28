@@ -5,7 +5,16 @@ import pytest
 
 from plugins.workflow.tests.temporary_repo import HOOKS, SETUP, TemporaryRepo
 
-SHARED = ["changes", "common", "problems", "saved-result", "team-checks"]
+SHARED = [
+    "agent-state",
+    "changes",
+    "common",
+    "finish-report",
+    "problems",
+    "push-target",
+    "saved-result",
+    "team-checks",
+]
 
 
 @pytest.mark.parametrize("name", SHARED)
@@ -25,10 +34,9 @@ def test_a_worktree_uses_the_main_checkouts_config(
     repo: TemporaryRepo, tmp_path: Path
 ) -> None:
     repo.configure("echo from main; exit 1")
-    repo.git("worktree", "add", "-q", "-b", "ticket", str(tmp_path / "ticket"))
-    repo.path = tmp_path / "ticket"
-    repo.write("a.md", "a\n")
-    assert "from main" in repo.run_quick_checks().stderr
+    ticket = repo.add_worktree(tmp_path / "ticket")
+    ticket.write("a.md", "a\n")
+    assert "from main" in ticket.run_quick_checks().stderr
 
 
 @pytest.mark.parametrize("script", ["try-checks", "write-page", "write-settings"])

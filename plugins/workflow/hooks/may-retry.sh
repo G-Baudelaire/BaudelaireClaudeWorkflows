@@ -1,6 +1,6 @@
 #!/bin/sh
 main() {
-  state=$(git rev-parse --absolute-git-dir)/coding-standards-attempts
+  state=$(git rev-parse --absolute-git-dir)/coding-standards-attempts${3:+-$3}
   failures=$1
   continuing=$2
   load_attempts

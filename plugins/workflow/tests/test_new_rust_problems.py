@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from plugins.workflow.tests.results import assert_silent
+from plugins.workflow.tests.results import assert_silent, read_notice
 from plugins.workflow.tests.temporary_repo import TemporaryRepo
 
 CARGO = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
@@ -53,4 +53,15 @@ def test_only_new_problems_block_at_finish(rust: TemporaryRepo) -> None:
 
 def test_reports_code_that_does_not_compile_as_skipped(rust: TemporaryRepo) -> None:
     rust.write("app/src/lib.rs", "pub fn broken() -> u8 {}\n")
-    assert "cargo clippy could not run in app" in rust.check_rust("app").stderr
+    reason = "cargo clippy in app could not run: error: could not compile `app`"
+    assert reason in rust.check_rust("app").stderr
+
+
+def test_reports_a_workspace_that_cannot_be_read(rust: TemporaryRepo) -> None:
+    rust.write("app/Cargo.toml", "[\n")
+    rust.write("app/src/lib.rs", RUST + "pub fn small() {}\n")
+    assert "cargo clippy in ./app/src/ could not run: " in read_notice(rust.finish())
+    rust.commit()
+    result = rust.push("git push")
+    assert result.returncode == 2
+    assert "cargo clippy in ./app/src/ could not run: " in result.stderr

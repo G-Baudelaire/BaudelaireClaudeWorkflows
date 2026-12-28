@@ -10,6 +10,7 @@ Those two are my own. `setup` includes Matt's issue tracker and triage label tem
 | --- | --- |
 | `code-review` | Runs the finish checks and looks for similar functions first, and starts from the branch point by default |
 | `implement`, `implement-spec` | Call `workflow:code-review` by its full name, because Claude Code has its own `code-review` |
+| `implement-spec` | Installs the project's packages in each new worktree, merges only work that passed the finish checks, and gives a stuck ticket one more try |
 | `domain-modeling` | Writes only to the private docs folder |
 | `ask-matt` | Mentions `find-duplicates` |
 | Any that mentioned `setup-matt-pocock-skills` | Point to `/workflow:setup` |

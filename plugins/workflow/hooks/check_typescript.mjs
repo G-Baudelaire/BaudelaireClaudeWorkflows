@@ -6,6 +6,7 @@ const [tools, root, oldRoot, changedList, ...names] = process.argv.slice(2);
 const ts = createRequire(join(tools, "package.json"))("typescript");
 const changedNames = readFileSync(changedList, "utf8").split("\n").filter(Boolean);
 const changed = new Set(changedNames.map((name) => join(root, name)));
+const leftOut = [];
 const EMPTY_CONFIG_CODES = [18002, 18003];
 const STRICT_OPTIONS = [
   "alwaysStrict",
@@ -24,7 +25,7 @@ function main() {
   const projects = [...groupByProject(files)];
   const current = projects.flatMap(([project, group]) => listProblems(createProgram(project), group));
   const old = current.length ? projects.flatMap(([project, group]) => listOldProblems(project, group)) : [];
-  console.log(JSON.stringify({ current, old }));
+  console.log(JSON.stringify({ current, old, leftOut }));
 }
 
 function groupByProject(files) {
@@ -44,7 +45,7 @@ function findProject(file) {
   const project = listProjects(config).find(({ fileNames }) => fileNames.includes(file));
   if (project) return project;
   if (createProgram(config).getSourceFile(file)) return config;
-  console.error(`TypeScript skipped ${shorten(file)}: ${shorten(path)} leaves it out`);
+  leftOut.push(`TypeScript skipped ${shorten(file)}: ${shorten(path)} leaves it out`);
   return undefined;
 }
 

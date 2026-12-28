@@ -9,7 +9,7 @@ def test_finds_every_changed_file_that_git_does_not_ignore(repo: TemporaryRepo) 
     repo.write("a file.py", "a = 1\n")
     repo.write("ignored.py", "a = 1\n")
     repo.write("old.py", "a = 1\n")
-    (repo.path / "old.json").unlink()
+    repo.delete("old.json")
     assert repo.list_changed().splitlines() == ["committed.py", "old.py", "a file.py"]
 
 
@@ -50,3 +50,8 @@ def test_does_not_list_ordinary_changes(
     repo.write(name, content)
     assert name in repo.list_changed()
     assert repo.list_silenced() == ""
+
+
+def test_leaves_out_other_agents_worktrees(repo: TemporaryRepo) -> None:
+    _ = repo.add_worktree(repo.path / ".claude" / "worktrees" / "other")
+    assert repo.list_changed() == ""

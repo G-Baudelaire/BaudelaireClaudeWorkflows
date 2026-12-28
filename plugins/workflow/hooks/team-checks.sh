@@ -1,15 +1,27 @@
 run_quick_checks() {
-  if only_tests_are_uncommitted; then forget_result; else run_team_checks "${quick_checks:-}"; fi
+  if needs_quick_checks; then run_team_checks "${quick_checks:-}"; else forget_result; forget_start; fi
 }
+
+needs_quick_checks() {
+  if is_pushing; then ! has_team_pipeline; else ! only_tests_are_uncommitted; fi
+}
+
+has_team_pipeline() { printf '%s' "${team_pipeline:-}" | grep -q '[^[:space:]]'; }
 
 run_team_checks() {
   printf '%s\n' "$1" | grep . | while IFS= read -r check; do
+    ! lacks_files || continue
     output=$(sh -c "$check" 2>&1 < /dev/null) && continue
     case $? in
-      126 | 127) echo "$check could not run" >> "$work/skipped" ;;
+      126 | 127) printf '%s\n' "$output" | explain_not_run "$check" 2>> "$work/skipped" ;;
       *) record_failure ;;
     esac
   done
+}
+
+lacks_files() {
+  [ -z "$changed" ] || return
+  case $check in *'$changed'* | *'${changed'*) ;; *) return 1 ;; esac
 }
 
 only_tests_are_uncommitted() {

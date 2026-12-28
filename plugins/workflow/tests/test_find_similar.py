@@ -238,3 +238,14 @@ def test_the_script_says_how_to_fix_a_damaged_database(
 def test_the_script_does_nothing_before_setup(small_repo: TemporaryRepo) -> None:
     small_repo.config.unlink()
     assert_silent(small_repo.find_similar())
+
+
+def test_a_worktree_shares_the_saved_vectors(
+    small_repo: TemporaryRepo, tmp_path: Path
+) -> None:
+    ticket = small_repo.add_worktree(tmp_path / "ticket")
+    ticket.write("deck.py", READ_DECK)
+    ticket.write("notes.py", LOAD_DECK)
+    assert list_pairs(ticket.find_similar())
+    assert small_repo.vectors.exists()
+    assert not (ticket.path / ".claude.local").exists()
