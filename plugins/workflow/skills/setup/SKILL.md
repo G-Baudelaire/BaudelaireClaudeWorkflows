@@ -49,7 +49,7 @@ Also ask whether to keep the default triage labels in [triage-labels.md](triage-
 Show the config below, the tracker and the labels. If `checks.sh` already exists, show only what is new, changed or gone, and keep lines the user added unless they agree to drop them. Say what you were unsure about. Put checks that were left out because they failed on the base branch back in, so they are tried again. Ask for one approval that covers everything below, and say that it also:
 
 - installs the user's linters, scanners and the model that finds similar functions, about 1 GB, in this plugin's own folder, never in the project's dependencies
-- lets you edit files in this repo and run the team's simple checks and a simple install command without asking, but makes you ask before editing `checks.sh`
+- lets you edit files in this repo and run the team's simple checks, a simple install command and `implement-spec`'s check before a merge without asking, but makes you ask before editing `checks.sh`
 - turns off the co-author line in commits and pull requests
 - runs each command in the config once, with the install in a temporary worktree
 

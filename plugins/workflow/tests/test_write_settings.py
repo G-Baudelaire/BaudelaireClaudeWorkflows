@@ -1,20 +1,28 @@
-from plugins.workflow.tests.temporary_repo import TemporaryRepo
+from plugins.workflow.tests.temporary_repo import HOOKS, TemporaryRepo
 
 EXISTING = {"allow": ["Bash(ls *)"], "deny": ["Read(/.env)"]}
 ALLOWED = ["Edit(/**)", "Skill(workflow:code-review)"]
+MERGE_CHECK = f'Bash(sh "{HOOKS}/check-merge.sh" *)'
+OLD_MERGE_CHECK = 'Bash(sh "/plugins/workflow/1.0.0/hooks/check-merge.sh" *)'
 
 
 def test_keeps_existing_settings(repo: TemporaryRepo) -> None:
     settings = repo.write_settings_over({"model": "opus", "permissions": EXISTING})
     assert settings["model"] == "opus"
     assert settings["permissions"]["deny"] == ["Read(/.env)"]
-    assert settings["permissions"]["allow"] == ["Bash(ls *)", *ALLOWED]
+    assert settings["permissions"]["allow"] == ["Bash(ls *)", *ALLOWED, MERGE_CHECK]
+
+
+def test_replaces_the_merge_check_of_an_older_version(repo: TemporaryRepo) -> None:
+    old = {"permissions": {"allow": [OLD_MERGE_CHECK, "Bash(ls *)"]}}
+    settings = repo.write_settings_over(old)
+    assert settings["permissions"]["allow"] == ["Bash(ls *)", *ALLOWED, MERGE_CHECK]
 
 
 def test_allows_only_simple_team_checks(repo: TemporaryRepo) -> None:
     repo.configure("make lint", "jest $changed", "a && b", team_pipeline="make lint")
     settings = repo.write_settings_over(repo.write_settings_over({}))
-    allowed = [*ALLOWED, "Bash(make lint)", "Bash(jest *)"]
+    allowed = [*ALLOWED, "Bash(make lint)", "Bash(jest *)", MERGE_CHECK]
     assert settings["permissions"]["allow"] == allowed
     assert settings["permissions"]["ask"] == ["Edit(/.claude.local/checks.sh)"]
     assert list(settings["permissions"]) == ["allow", "ask"]
@@ -71,4 +79,4 @@ def test_allows_a_simple_install_command(repo: TemporaryRepo) -> None:
 def test_asks_before_a_compound_install_command(repo: TemporaryRepo) -> None:
     repo.configure_install("npm ci && uv sync --locked")
     settings = repo.write_settings_over({})
-    assert settings["permissions"]["allow"] == ALLOWED
+    assert settings["permissions"]["allow"] == [*ALLOWED, MERGE_CHECK]
